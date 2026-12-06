@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Amadeus Blockchain Explorer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/styles.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -26,12 +29,13 @@
         <div class="nav-container">
             <div class="nav-brand">
                 <img src="/logo.svg" alt="Amadeus" class="nav-logo" onclick="PageManager.showPage('home')" style="cursor: pointer;" title="Retour à l'accueil">
+                <span class="network-pill"><span class="network-dot"></span><span id="networkName">Mainnet</span></span>
             </div>
             <div class="nav-menu">
                 <a href="#" class="nav-link active" data-page="home">Home</a>
                 <a href="#" class="nav-link" data-page="blocks">Blocks</a>
                 <a href="#" class="nav-link" data-page="transactions">Transactions</a>
-                <a href="#" class="nav-link" data-page="richlist">Rich List</a>
+                <a href="#" class="nav-link" data-page="richlist">Rich list</a>
                 <a href="#" class="nav-link" data-page="validators">Validators</a>
                 <a href="#" class="nav-link" data-page="vaults">Vaults</a>
                 <a href="#" class="nav-link" data-page="pflops">Charts</a>
@@ -55,15 +59,14 @@
         <!-- Page d'accueil -->
         <div id="home" class="page active">
             <div class="hero-section">
-                <h1>Amadeus Blockchain Explorer</h1>
-                <p>Explore the Amadeus blockchain in real-time</p>
-
+                <h1>Network overview</h1>
                 <div class="search-container">
                     <input type="text" id="searchInput" placeholder="Search for a transaction, block or address...">
-                    <button id="searchBtn"><i class="fas fa-search"></i></button>
+                    <button id="searchBtn" aria-label="Search"><i class="fas fa-search"></i></button>
                 </div>
             </div>
 
+            <h2 class="section-title">Supply</h2>
             <section class="supply-card" aria-label="AMA supply">
                 <div class="supply-card-head">
                     <div>
@@ -82,7 +85,7 @@
                         <p class="supply-fig-value is-unknown"><span id="supplyCirculating">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <div class="supply-fig">
-                        <p class="supply-fig-label"><span class="supply-dot supply-card-locked"></span>Locked in vaults</p>
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-locked"></span>Staked</p>
                         <p class="supply-fig-value is-unknown"><span id="supplyLocked">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <div class="supply-fig">
@@ -94,73 +97,53 @@
                         <p class="supply-fig-value is-unknown"><span id="supplyTotal">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <div class="supply-fig">
-                        <p class="supply-fig-label">Burnt <button class="help-btn" onclick="PageManager.showBurnHelp()" aria-label="What is burnt supply?" title="What is burnt supply?">?</button></p>
+                        <p class="supply-fig-label">Burned <button class="help-btn" onclick="PageManager.showBurnHelp()" aria-label="What is burned supply?" title="What is burned supply?">?</button></p>
                         <p class="supply-fig-value is-unknown"><span id="burntSupplyStat">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <div class="supply-fig">
-                        <p class="supply-fig-label">Max supply</p>
-                        <p class="supply-fig-value is-unknown"><span id="supplyMax">—</span><span class="supply-unit">AMA</span></p>
+                        <p class="supply-fig-label">Treasury</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyTreasury">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label">Price</p>
+                        <p class="supply-fig-value">N/A</p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label">Market cap</p>
+                        <p class="supply-fig-value">N/A</p>
                     </div>
                 </div>
             </section>
 
+            <h2 class="section-title">Network</h2>
             <div class="stats-grid">
                 <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-layer-group"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="currentHeight">-</h3>
-                        <p>Current Height</p>
-                    </div>
+                    <p class="stat-label">Current height</p>
+                    <p class="stat-value is-unknown"><span id="currentHeight">—</span></p>
                 </div>
-
                 <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-cubes"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="currentEpoch">-</h3>
-                        <p>Current Epoch</p>
-                    </div>
+                    <p class="stat-label">Current epoch</p>
+                    <p class="stat-value is-unknown"><span id="currentEpoch">—</span></p>
                 </div>
-
                 <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-tachometer-alt"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="pflopsStat">-</h3>
-                        <p>PFLOPS</p>
-                    </div>
+                    <p class="stat-label">Computing performance</p>
+                    <p class="stat-value is-unknown"><span id="pflopsStat">—</span><span class="stat-unit">PFLOPS</span></p>
                 </div>
-
                 <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-percent"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="participationStat">-</h3>
-                        <p>Participation <button class="help-btn" onclick="PageManager.showParticipationHelp()" aria-label="What is participation?" title="What is participation?">?</button></p>
-                    </div>
+                    <p class="stat-label">Participation <button class="help-btn" onclick="PageManager.showParticipationHelp()" aria-label="What is participation?" title="What is participation?">?</button></p>
+                    <p class="stat-value is-unknown"><span id="participationStat">—</span></p>
                 </div>
-
                 <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-bolt"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="tpsStat">-</h3>
-                        <p>Transaction/Sec</p>
-                    </div>
+                    <p class="stat-label">Transactions per second</p>
+                    <p class="stat-value is-unknown"><span id="tpsStat">—</span><span class="stat-unit">tx/s</span></p>
                 </div>
             </div>
 
             <div class="content-grid">
                 <div class="card">
                     <div class="card-header">
-                        <h2>Latest Blocks</h2>
-                        <a href="#" class="view-all" data-page="blocks">View All</a>
+                        <h2>Latest blocks</h2>
+                        <a href="#" class="view-all" data-page="blocks">View all</a>
                     </div>
                     <div class="card-content">
                         <div id="latestBlocks" class="blocks-list">
@@ -171,8 +154,8 @@
 
                 <div class="card">
                     <div class="card-header">
-                        <h2>Latest Transactions</h2>
-                        <a href="#" class="view-all" data-page="transactions">View All</a>
+                        <h2>Latest transactions</h2>
+                        <a href="#" class="view-all" data-page="transactions">View all</a>
                     </div>
                     <div class="card-content">
                         <div id="latestTransactions" class="transactions-list">
@@ -472,7 +455,7 @@
             <div class="card" style="margin-top: 2rem;">
                 <div class="card-header">
                     <h2><i class="fas fa-satellite-dish"></i> Real-time Tracking</h2>
-                    <button id="toggleTrackingBtn" class="tracking-btn" style="background: rgb(24, 255, 178); color: #141428; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: bold;">
+                    <button id="toggleTrackingBtn" class="tracking-btn" style="background: #c4f82a; color: #18181b; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; font-weight: bold;">
                         <i class="fas fa-play"></i> Start Tracking
                     </button>
                 </div>

@@ -18,8 +18,8 @@ const WS_URL = NETWORKS[NETWORK].ws;
 if (NETWORK === 'testnet') {
     document.title = 'Amadeus Testnet Blockchain Explorer';
     document.addEventListener('DOMContentLoaded', () => {
-        const h1 = document.querySelector('.hero-section h1');
-        if (h1) h1.textContent = 'Amadeus Testnet Blockchain Explorer';
+        const pill = document.getElementById('networkName');
+        if (pill) pill.textContent = 'Testnet';
     });
 }
 
@@ -339,7 +339,7 @@ const Utils = {
             return {
                 isSuccess: false,
                 statusMessage: 'unknown',
-                statusColor: '#b3b3b3'
+                statusColor: '#a1a1aa'
             };
         }
 
@@ -365,7 +365,7 @@ const Utils = {
         return {
             isSuccess: false,
             statusMessage: 'unknown',
-            statusColor: '#b3b3b3'
+            statusColor: '#a1a1aa'
         };
     },
 
@@ -401,7 +401,7 @@ const Utils = {
             position: fixed;
             top: 20px;
             right: 20px;
-            background: ${type === 'success' ? 'rgb(24, 255, 178)' : '#ff4444'};
+            background: ${type === 'success' ? '#c4f82a' : '#ff4444'};
             color: white;
             padding: 1rem 2rem;
             border-radius: 8px;
@@ -701,8 +701,8 @@ const AccountTracker = {
         const realtimeContainer = document.getElementById('realtimeTransactions');
 
         toggleBtn.innerHTML = '<i class="fas fa-play"></i> Start Tracking';
-        toggleBtn.style.background = 'rgb(24, 255, 178)';
-        toggleBtn.style.color = '#141428';
+        toggleBtn.style.background = '#c4f82a';
+        toggleBtn.style.color = '#18181b';
 
         trackingStatus.style.display = 'none';
         realtimeContainer.innerHTML = '<div style="text-align: center; padding: 2rem; color: rgba(255, 255, 255, 0.5);"><i class="fas fa-play-circle" style="font-size: 3rem; margin-bottom: 1rem; opacity: 0.3;"></i><p>Click "Start Tracking" to monitor transactions for this address in real-time</p></div>';
@@ -734,7 +734,7 @@ const AccountTracker = {
 
         const html = `
             <div style="margin-bottom: 1rem; color: rgba(255, 255, 255, 0.7);">
-                <i class="fas fa-check-circle" style="color: rgb(24, 255, 178);"></i>
+                <i class="fas fa-check-circle" style="color: #c4f82a;"></i>
                 <strong>${transactions.length}</strong> transaction${transactions.length > 1 ? 's' : ''} tracked
             </div>
             <div class="transactions-list">
@@ -775,7 +775,7 @@ const AccountTracker = {
                             border-radius: 8px;
                             font-size: 0.65rem;
                             font-weight: bold;
-                            background: ${isFinalized ? 'rgba(0, 150, 255, 0.2)' : 'rgba(255, 193, 7, 0.2)'};
+                            background: transparent;
                             color: ${isFinalized ? '#0096ff' : '#ffc107'};
                             margin-left: 0.5rem;
                         " title="${isFinalized ? 'Finalized' : 'Committed'}"><i class="fas fa-${isFinalized ? 'lock' : 'clock'}"></i></span>`;
@@ -791,9 +791,9 @@ const AccountTracker = {
                             </div>
                             <div class="tx-details">
                                 ${isTransfer ?
-                                    `<div>From: <span style="color: rgb(24, 255, 178);">${Utils.formatHash(tx.tx.signer, 12)}</span></div>
-                                     ${recipient ? `<div>To: <span style="color: rgb(24, 255, 178);">${Utils.formatHash(recipient, 12)}</span></div>` : ''}` :
-                                    `<div>Signer: <span style="color: rgb(24, 255, 178);">${Utils.formatHash(tx.tx.signer, 12)}</span></div>`
+                                    `<div>From: <span style="color: #c4f82a;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>
+                                     ${recipient ? `<div>To: <span style="color: #c4f82a;">${Utils.formatHash(recipient, 12)}</span></div>` : ''}` :
+                                    `<div>Signer: <span style="color: #c4f82a;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>`
                                 }
                                 <div class="tx-contract">${action.contract}</div>
                             </div>
@@ -1136,6 +1136,7 @@ const PageManager = {
                 AppState.lastHeight = statsData.stats.height;  // Initialiser la hauteur
                 this.updateStats(statsData.stats);
             }
+            this.loadTreasury();
 
             // Charger les derniers blocks
             await this.loadLatestBlocks();
@@ -1249,7 +1250,7 @@ const PageManager = {
             this.renderVaultsTable(vaults, container);
         } catch (error) {
             console.error('Error loading vaults:', error);
-            container.innerHTML = '<p style="color: #b3b3b3; padding: 1rem;">Unable to load vaults.</p>';
+            container.innerHTML = '<p style="color: #a1a1aa; padding: 1rem;">Unable to load vaults.</p>';
         }
     },
 
@@ -1267,7 +1268,7 @@ const PageManager = {
             <div class="participation-help">
                 <h2><i class="fas fa-lock"></i> Vault APY Breakdown <span class="participation-value">${(entry.apyBps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%</span></h2>
                 <p>Vaults backing validator
-                    <span onclick="BlockExplorer.viewAddress('${address}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline; font-family: monospace; word-break: break-all;">${address}</span>.
+                    <span onclick="BlockExplorer.viewAddress('${address}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline; font-family: monospace; word-break: break-all;">${address}</span>.
                     The displayed APY is the average of each vault's APY weighted by its locked amount.
                 </p>
                 <table class="data-table">
@@ -1286,8 +1287,8 @@ const PageManager = {
                                 <td>${v.index}</td>
                                 <td style="text-align: center;"><span class="tier-badge tier-${v.tier}">${v.tier.toUpperCase()}</span></td>
                                 <td style="text-align: right; font-weight: 600;">${fmtAma(v.lockedFlat)} AMA</td>
-                                <td style="text-align: right; color: #b3b3b3;">${(Number(v.lockedFlat) / totalStaked * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%</td>
-                                <td style="text-align: right; font-weight: 600; color: rgb(24, 255, 178);">${(v.rateBps / 100).toLocaleString('en-US')}%</td>
+                                <td style="text-align: right; color: #a1a1aa;">${(Number(v.lockedFlat) / totalStaked * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%</td>
+                                <td style="text-align: right; font-weight: 600; color: #c4f82a;">${(v.rateBps / 100).toLocaleString('en-US')}%</td>
                             </tr>
                         `).join('')}
                     </tbody>
@@ -1299,13 +1300,13 @@ const PageManager = {
 
     renderVaultsTable(vaults, container) {
         if (vaults.length === 0) {
-            container.innerHTML = '<p style="color: #b3b3b3; padding: 1rem;">No vaults yet.</p>';
+            container.innerHTML = '<p style="color: #a1a1aa; padding: 1rem;">No vaults yet.</p>';
             return;
         }
 
         const fmtAma = flat => (Number(flat) / 1e9).toLocaleString('en-US', { maximumFractionDigits: 2 });
         const addrLink = b58 => `
-            <span onclick="BlockExplorer.viewAddress('${b58}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">
+            <span onclick="BlockExplorer.viewAddress('${b58}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">
                 ${Utils.formatHash(b58, 12)}
             </span>`;
 
@@ -1332,7 +1333,7 @@ const PageManager = {
                                 <span class="tier-badge tier-${v.tier}">${v.tier.toUpperCase()}</span>
                                 ${v.months} months
                             </td>
-                            <td style="text-align: right; font-weight: 600; color: rgb(24, 255, 178);">${(v.rateBps / 100).toLocaleString('en-US')}%</td>
+                            <td style="text-align: right; font-weight: 600; color: #c4f82a;">${(v.rateBps / 100).toLocaleString('en-US')}%</td>
                             <td>
                                 ${v.validator ? addrLink(v.validator)
                                     : v.pendingValidator ? `${addrLink(v.pendingValidator)} <span class="vault-pending" title="Applies at epoch ${v.pendingEpoch}">pending e${v.pendingEpoch}</span>`
@@ -1359,14 +1360,23 @@ const PageManager = {
         // Animer le changement de hauteur avec effet flip
         this.animateHeight(stats.height || 0);
 
-        document.getElementById('currentEpoch').textContent = currentEpoch;
-        document.getElementById('pflopsStat').textContent = (stats.pflops || 0).toFixed(2);
-        document.getElementById('tpsStat').textContent = (stats.txs_per_sec || 0).toFixed(1);
+        // A figure the node did not send shows a dash, never 0
+        const setTile = (id, text) => {
+            const el = document.getElementById(id);
+            el.textContent = text ?? '—';
+            el.parentElement.classList.toggle('is-unknown', text == null);
+        };
+        const num = v => (v === undefined || v === null || !Number.isFinite(Number(v)) ? null : Number(v));
+        const pflops = num(stats.pflops);
+        const tps = num(stats.txs_per_sec);
+
+        setTile('currentEpoch', stats.height ? currentEpoch.toLocaleString('en-US') : null);
+        setTile('pflopsStat', pflops === null ? null : pflops.toFixed(2));
+        setTile('tpsStat', tps === null ? null : tps.toFixed(1));
 
         // Participation : pflops mesurés vs cible de 100 peta-AMAFLOPS, plancher à 10%
         const TARGET_PFLOPS = 100;
-        const participation = Math.max(10, ((stats.pflops || 0) / TARGET_PFLOPS) * 100);
-        document.getElementById('participationStat').textContent = `${participation.toFixed(0)}%`;
+        setTile('participationStat', pflops === null ? null : `${Math.max(10, (pflops / TARGET_PFLOPS) * 100).toFixed(0)}%`);
 
         this.updateSupplyCard(stats);
 
@@ -1408,15 +1418,32 @@ const PageManager = {
         document.getElementById('supplyBarLocked').style.width = known ? `${pct(locked)}%` : '0';
         document.getElementById('supplyShare').textContent = known ? `${pct(circulating).toFixed(1)}% of ${fmt(max)} max` : '';
         document.getElementById('supplyCardBar').setAttribute('aria-label', known
-            ? `Circulating ${fmt(circulating)} AMA, locked in vaults ${fmt(locked)} AMA, of ${fmt(max)} AMA maximum supply`
+            ? `Circulating ${fmt(circulating)} AMA, staked ${fmt(locked)} AMA, of ${fmt(max)} AMA maximum supply`
             : 'Supply figures are not available right now');
+    },
+
+    // Treasury = the two wallets the rich list tags as Treasury. Loaded once per
+    // home visit; stays a dash if the rich list does not answer.
+    async loadTreasury() {
+        const el = document.getElementById('supplyTreasury');
+        if (!el) return;
+        try {
+            const data = await API.getRichList();
+            const wallets = (data.richlist || []).filter(e => e.pk.startsWith('69TDon8KJ') || e.pk.startsWith('6969GaCysicY'));
+            if (wallets.length === 0) return;
+            const total = wallets.reduce((sum, e) => sum + (Number(e.float) || 0), 0);
+            el.textContent = Math.round(total).toLocaleString('en-US');
+            el.parentElement.classList.remove('is-unknown');
+        } catch (error) {
+            console.error('Treasury figure not loaded:', error);
+        }
     },
 
     showBurnHelp() {
         const modalBody = document.getElementById('modalBody');
         modalBody.innerHTML = `
             <div class="participation-help">
-                <h2 class="burn-title"><i class="fas fa-fire"></i> Burnt Supply <span class="participation-value burn-value">${document.getElementById('burntSupplyStat').textContent} AMA</span></h2>
+                <h2 class="burn-title"><i class="fas fa-fire"></i> Burned supply <span class="participation-value burn-value">${document.getElementById('burntSupplyStat').textContent} AMA</span></h2>
                 <p>Each transaction burns <strong class="burn-accent">50% of the AMA</strong> paid in fees. The burnt AMA is destroyed at the protocol level and removed from the supply forever.</p>
                 <div class="participation-highlights">
                     <div class="highlight-box highlight-amber">
@@ -1508,7 +1535,8 @@ const PageManager = {
         const newHeightStr = newHeight.toLocaleString('en-US');
 
         // Mise à jour directe sans animation
-        heightElement.textContent = newHeightStr;
+        heightElement.textContent = newHeight > 0 ? newHeightStr : '—';
+        heightElement.parentElement.classList.toggle('is-unknown', !(newHeight > 0));
         heightElement.setAttribute('data-height', newHeightStr);
     },
 
@@ -1667,7 +1695,7 @@ const PageManager = {
                 border-radius: 8px;
                 font-size: 0.65rem;
                 font-weight: bold;
-                background: ${isSuccess ? 'rgba(50, 205, 50, 0.2)' : 'rgba(255, 99, 71, 0.2)'};
+                background: transparent;
                 color: ${isSuccess ? '#32cd32' : '#ff6347'};
                 margin-left: 0.3rem;
             ">${statusText}</span>`;
@@ -1682,7 +1710,7 @@ const PageManager = {
                     border-radius: 8px;
                     font-size: 0.6rem;
                     font-weight: bold;
-                    background: ${isFinalized ? 'rgba(0, 150, 255, 0.2)' : 'rgba(255, 193, 7, 0.2)'};
+                    background: transparent;
                     color: ${isFinalized ? '#0096ff' : '#ffc107'};
                     margin-left: 0.2rem;
                 " title="${isFinalized ? 'Transaction finalized and immutable' : 'Transaction committed but not yet finalized'}"><i class="fas fa-${isFinalized ? 'lock' : 'clock'}"></i></span>`;
@@ -1919,7 +1947,7 @@ const PageManager = {
                                 border-radius: 8px;
                                 font-size: 0.7rem;
                                 font-weight: bold;
-                                background: ${isSuccess ? 'rgba(50, 205, 50, 0.2)' : 'rgba(255, 99, 71, 0.2)'};
+                                background: transparent;
                                 color: ${isSuccess ? '#32cd32' : '#ff6347'};
                                 margin-left: 0.3rem;
                             ">${isSuccess ? 'OK' : 'Error'}</span>`;
@@ -1934,7 +1962,7 @@ const PageManager = {
                                     border-radius: 8px;
                                     font-size: 0.65rem;
                                     font-weight: bold;
-                                    background: ${isFinalized ? 'rgba(0, 150, 255, 0.2)' : 'rgba(255, 193, 7, 0.2)'};
+                                    background: transparent;
                                     color: ${isFinalized ? '#0096ff' : '#ffc107'};
                                     margin-left: 0.2rem;
                                 " title="${isFinalized ? 'Finalized' : 'Committed'}"><i class="fas fa-${isFinalized ? 'lock' : 'clock'}"></i></span>`;
@@ -1962,9 +1990,9 @@ const PageManager = {
                                     </div>
                                     <div class="tx-details">
                                         ${isTransfer ?
-                                            `<div>From: <span onclick="event.stopPropagation(); BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>
-                                             ${recipient ? `<div>To: <span onclick="event.stopPropagation(); BlockExplorer.viewAddress('${recipient.replace(/'/g, "\\\'")}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${Utils.formatHash(recipient, 12)}</span></div>` : ''}` :
-                                            `<div>Signer: <span onclick="event.stopPropagation(); BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>`
+                                            `<div>From: <span onclick="event.stopPropagation(); BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>
+                                             ${recipient ? `<div>To: <span onclick="event.stopPropagation(); BlockExplorer.viewAddress('${recipient.replace(/'/g, "\\\'")}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${Utils.formatHash(recipient, 12)}</span></div>` : ''}` :
+                                            `<div>Signer: <span onclick="event.stopPropagation(); BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>`
                                         }
                                         <div class="tx-contract">${action.contract}</div>
                                     </div>
@@ -2214,7 +2242,7 @@ const PageManager = {
                                     ${index === 0 ? '<i class="fas fa-crown" style="color: gold;"></i>' : '#' + (index + 1)}
                                 </td>
                                 <td>
-                                    <span onclick="BlockExplorer.viewAddress('${v.address}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">
+                                    <span onclick="BlockExplorer.viewAddress('${v.address}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">
                                         ${Utils.formatHash(v.address, 16)}
                                     </span>
                                 </td>
@@ -2228,7 +2256,7 @@ const PageManager = {
                                 <td style="text-align: right;">
                                     ${v.stakedFlat > 0n ? `${fmtAma(v.stakedFlat)} AMA` : '<span style="color: #666;">—</span>'}
                                 </td>
-                                <td style="text-align: right; font-weight: 600; color: rgb(24, 255, 178);">
+                                <td style="text-align: right; font-weight: 600; color: #c4f82a;">
                                     ${v.apyBps !== null
                                         ? `${(v.apyBps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}% <button class="help-btn" onclick="PageManager.showValidatorApyBreakdown('${v.address}')" aria-label="APY breakdown" title="Vaults backing this validator">?</button>`
                                         : '<span style="color: #666;">—</span>'}
@@ -2380,8 +2408,8 @@ const PageManager = {
                 datasets: [{
                     label: 'PFLOPS',
                     data: chartData.values,
-                    borderColor: 'rgb(24, 255, 178)',
-                    backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                    borderColor: '#c4f82a',
+                    backgroundColor: 'rgba(196, 248, 42, 0.1)',
                     fill: true,
                     tension: 0.4,
                     pointRadius: 0,
@@ -2397,10 +2425,10 @@ const PageManager = {
                         display: false
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(20, 20, 40, 0.95)',
-                        titleColor: 'rgb(24, 255, 178)',
+                        backgroundColor: 'rgba(10, 10, 10, 0.92)',
+                        titleColor: '#c4f82a',
                         bodyColor: '#ffffff',
-                        borderColor: 'rgb(24, 255, 178)',
+                        borderColor: '#c4f82a',
                         borderWidth: 1,
                         callbacks: {
                             title: function(context) {
@@ -2436,7 +2464,7 @@ const PageManager = {
                             color: 'rgba(255, 255, 255, 0.1)'
                         },
                         ticks: {
-                            color: '#b3b3b3',
+                            color: '#a1a1aa',
                             maxTicksLimit: 8
                         }
                     },
@@ -2446,7 +2474,7 @@ const PageManager = {
                             color: 'rgba(255, 255, 255, 0.1)'
                         },
                         ticks: {
-                            color: '#b3b3b3',
+                            color: '#a1a1aa',
                             stepSize: 5,
                             callback: function(value) {
                                 return value.toFixed(0);
@@ -2516,7 +2544,7 @@ const PageManager = {
                         display: false
                     },
                     tooltip: {
-                        backgroundColor: 'rgba(20, 20, 40, 0.95)',
+                        backgroundColor: 'rgba(10, 10, 10, 0.92)',
                         titleColor: 'rgb(255, 193, 7)',
                         bodyColor: '#ffffff',
                         borderColor: 'rgb(255, 193, 7)',
@@ -2555,7 +2583,7 @@ const PageManager = {
                             color: 'rgba(255, 255, 255, 0.1)'
                         },
                         ticks: {
-                            color: '#b3b3b3',
+                            color: '#a1a1aa',
                             maxTicksLimit: 8
                         }
                     },
@@ -2565,7 +2593,7 @@ const PageManager = {
                             color: 'rgba(255, 255, 255, 0.1)'
                         },
                         ticks: {
-                            color: '#b3b3b3',
+                            color: '#a1a1aa',
                             stepSize: 5,
                             callback: function(value) {
                                 return value.toFixed(0);
@@ -3099,7 +3127,7 @@ const PageManager = {
                 border-radius: 8px;
                 font-size: 0.7rem;
                 font-weight: bold;
-                background: ${isSuccess ? 'rgba(50, 205, 50, 0.2)' : 'rgba(255, 99, 71, 0.2)'};
+                background: transparent;
                 color: ${isSuccess ? '#32cd32' : '#ff6347'};
                 margin-left: 0.3rem;
             ">${statusText}</span>`;
@@ -3114,7 +3142,7 @@ const PageManager = {
                     border-radius: 8px;
                     font-size: 0.65rem;
                     font-weight: bold;
-                    background: ${isFinalized ? 'rgba(0, 150, 255, 0.2)' : 'rgba(255, 193, 7, 0.2)'};
+                    background: transparent;
                     color: ${isFinalized ? '#0096ff' : '#ffc107'};
                     margin-left: 0.2rem;
                 " title="${isFinalized ? 'Finalized' : 'Committed'}"><i class="fas fa-${isFinalized ? 'lock' : 'clock'}"></i></span>`;
@@ -3133,7 +3161,7 @@ const PageManager = {
                         <div class="tx-hash">${Utils.formatHash(tx.hash, 16)}</div>
                         <div style="display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start;">
                             <span class="tx-type ${txType}" style="display: inline-block; width: auto;">${txType === 'sent' ? 'Sent' : txType === 'recv' ? 'Received' : 'Transaction'}</span>
-                            ${tx.metadata?.entry_slot ? `<span style="font-size: 0.8em; color: #b3b3b3;">${
+                            ${tx.metadata?.entry_slot ? `<span style="font-size: 0.8em; color: #a1a1aa;">${
                                 (tx.tx && tx.tx.nonce) ?
                                     new Date(tx.tx.nonce / 1000000).toLocaleString('fr-FR', {
                                         day: '2-digit',
@@ -3254,7 +3282,7 @@ const BlockExplorer = {
             <h2>Block #${block.header.height} Details</h2>
             <div style="margin: 2rem 0;">
                 <div style="display: grid; gap: 1rem;">
-                    <div><strong>Hash:</strong> <span onclick="Utils.copyToClipboard('${block.hash}')" style="cursor: pointer; color: rgb(24, 255, 178);">${block.hash}</span></div>
+                    <div><strong>Hash:</strong> <span onclick="Utils.copyToClipboard('${block.hash}')" style="cursor: pointer; color: #c4f82a;">${block.hash}</span></div>
                     <div><strong>Height:</strong> ${block.header.height}</div>
                     <div><strong>Slot:</strong> ${block.header.slot}</div>
                     <div><strong>Previous Slot:</strong> ${block.header.prev_slot}</div>
@@ -3338,7 +3366,7 @@ const BlockExplorer = {
                 border-radius: 8px;
                 font-size: 0.75rem;
                 font-weight: bold;
-                background: ${isSuccess ? 'rgba(50, 205, 50, 0.2)' : 'rgba(255, 99, 71, 0.2)'};
+                background: transparent;
                 color: ${isSuccess ? '#32cd32' : '#ff6347'};
                 margin-left: 0.5rem;
             ">${statusText}</span>`;
@@ -3353,7 +3381,7 @@ const BlockExplorer = {
                     border-radius: 8px;
                     font-size: 0.7rem;
                     font-weight: bold;
-                    background: ${isFinalized ? 'rgba(0, 150, 255, 0.2)' : 'rgba(255, 193, 7, 0.2)'};
+                    background: transparent;
                     color: ${isFinalized ? '#0096ff' : '#ffc107'};
                     margin-left: 0.3rem;
                 " title="${isFinalized ? 'Finalized' : 'Committed'}"><i class="fas fa-${isFinalized ? 'lock' : 'clock'}"></i></span>`;
@@ -3385,9 +3413,9 @@ const BlockExplorer = {
                     grid-template-columns: 1fr auto;
                     gap: 1rem;
                     align-items: center;
-                " onmouseover="this.style.backgroundColor='rgba(0, 212, 255, 0.1)'" onmouseout="this.style.backgroundColor='transparent'">
+                " onmouseover="this.style.backgroundColor='rgba(196, 248, 42, 0.1)'" onmouseout="this.style.backgroundColor='transparent'">
                     <div>
-                        <div style="font-weight: bold; color: rgb(24, 255, 178); margin-bottom: 0.5rem;">
+                        <div style="font-weight: bold; color: #c4f82a; margin-bottom: 0.5rem;">
                             #${index + 1}: ${Utils.formatHash(tx.hash, 16)}
                         </div>
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 0.5rem; font-size: 0.9em;">
@@ -3396,15 +3424,15 @@ const BlockExplorer = {
                             <div><strong>Contract:</strong></div>
                             <div>${action.contract}</div>
                             ${isTransfer ?
-                                `<div><strong>From:</strong></div><div><span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>
-                                 ${recipient ? `<div><strong>To:</strong></div><div><span onclick="BlockExplorer.viewAddress('${recipient}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${Utils.formatHash(recipient, 12)}</span></div>` : ''}` :
-                                `<div><strong>Signer:</strong></div><div><span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>`
+                                `<div><strong>From:</strong></div><div><span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>
+                                 ${recipient ? `<div><strong>To:</strong></div><div><span onclick="BlockExplorer.viewAddress('${recipient}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${Utils.formatHash(recipient, 12)}</span></div>` : ''}` :
+                                `<div><strong>Signer:</strong></div><div><span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${Utils.formatHash(tx.tx.signer, 12)}</span></div>`
                             }
                         </div>
                     </div>
                     <div style="text-align: right;">
-                        ${amount ? `<div style="font-weight: bold; color: rgb(24, 255, 178); font-size: 1.1em;">${amount}</div>` : ''}
-                        <div style="font-size: 0.9em; color: #b3b3b3;">Nonce: ${tx.tx.nonce}</div>
+                        ${amount ? `<div style="font-weight: bold; color: #c4f82a; font-size: 1.1em;">${amount}</div>` : ''}
+                        <div style="font-size: 0.9em; color: #a1a1aa;">Nonce: ${tx.tx.nonce}</div>
                     </div>
                 </div>
             `;
@@ -3569,8 +3597,8 @@ const SearchManager = {
             top: 100%;
             left: 0;
             right: 0;
-            background: rgba(20, 20, 40, 0.95);
-            border: 1px solid rgba(0, 212, 255, 0.3);
+            background: rgba(10, 10, 10, 0.92);
+            border: 1px solid rgba(196, 248, 42, 0.3);
             border-radius: 8px;
             max-height: 300px;
             overflow-y: auto;
@@ -3622,12 +3650,12 @@ const SearchManager = {
             return `
                 <div class="search-history-item" onclick="SearchManager.selectRecentSearch('${search.query.replace(/'/g, "\\'")}')"
                      style="padding: 0.75rem 1rem; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 0.75rem; transition: background-color 0.2s;"
-                     onmouseover="this.style.backgroundColor='rgba(0, 212, 255, 0.1)'"
+                     onmouseover="this.style.backgroundColor='rgba(196, 248, 42, 0.1)'"
                      onmouseout="this.style.backgroundColor='transparent'">
-                    <i class="${typeIcon}" style="color: rgb(24, 255, 178); width: 16px;"></i>
+                    <i class="${typeIcon}" style="color: #c4f82a; width: 16px;"></i>
                     <div style="flex: 1;">
                         <div style="font-size: 0.9em; color: #ffffff;">${Utils.formatHash(search.query, 20)}</div>
-                        <div style="font-size: 0.75em; color: #b3b3b3;">${timeAgo}</div>
+                        <div style="font-size: 0.75em; color: #a1a1aa;">${timeAgo}</div>
                     </div>
                     <i class="fas fa-times" onclick="event.stopPropagation(); SearchManager.removeRecentSearch(${index})"
                        style="color: #666; font-size: 0.8em; padding: 4px; cursor: pointer;"
@@ -3637,12 +3665,12 @@ const SearchManager = {
         }).join('');
 
         dropdown.innerHTML = `
-            <div style="padding: 0.5rem 1rem; font-size: 0.8em; color: #b3b3b3; border-bottom: 1px solid rgba(255,255,255,0.1);">
+            <div style="padding: 0.5rem 1rem; font-size: 0.8em; color: #a1a1aa; border-bottom: 1px solid rgba(255,255,255,0.1);">
                 <i class="fas fa-history"></i> Recherches récentes
             </div>
             ${html}
             <div style="padding: 0.5rem 1rem; text-align: center; border-top: 1px solid rgba(255,255,255,0.1);">
-                <button onclick="SearchManager.clearRecentSearches()" style="background: none; border: none; color: #b3b3b3; cursor: pointer; font-size: 0.8em;">
+                <button onclick="SearchManager.clearRecentSearches()" style="background: none; border: none; color: #a1a1aa; cursor: pointer; font-size: 0.8em;">
                     <i class="fas fa-trash"></i> Effacer tout
                 </button>
             </div>
@@ -3845,22 +3873,22 @@ const SearchManager = {
         let contractMovedInfo = '';
         if (movedAmount !== null) {
             contractMovedInfo = `
-                <div style="background: rgba(0, 212, 255, 0.1); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
-                    <h3 style="margin: 0 0 1rem 0; color: rgb(24, 255, 178);"><i class="fas fa-exchange-alt"></i> AMA Moved</h3>
+                <div style="background: rgba(196, 248, 42, 0.1); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+                    <h3 style="margin: 0 0 1rem 0; color: #c4f82a;"><i class="fas fa-exchange-alt"></i> AMA Moved</h3>
                     <div style="display: grid; gap: 0.75rem;">
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>From:</strong>
-                            <span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline; font-family: monospace; word-break: break-all;">
+                            <span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline; font-family: monospace; word-break: break-all;">
                                 ${tx.tx.signer}
                             </span>
                         </div>
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>To:</strong>
-                            <span><i class="fas fa-file-contract" style="color: #b3b3b3; margin-right: 0.4rem;"></i>${action.contract} <span style="color: #b3b3b3;">(${action.function})</span></span>
+                            <span><i class="fas fa-file-contract" style="color: #a1a1aa; margin-right: 0.4rem;"></i>${action.contract} <span style="color: #a1a1aa;">(${action.function})</span></span>
                         </div>
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>Amount:</strong>
-                            <span style="font-weight: bold; color: rgb(24, 255, 178); font-size: 1.1em;">
+                            <span style="font-weight: bold; color: #c4f82a; font-size: 1.1em;">
                                 ${Vecpak.formatAma(movedAmount)} AMA
                             </span>
                         </div>
@@ -3892,7 +3920,7 @@ const SearchManager = {
                 border-radius: 12px;
                 font-size: 0.75rem;
                 font-weight: bold;
-                background: ${isSuccess ? 'rgba(50, 205, 50, 0.2)' : 'rgba(255, 99, 71, 0.2)'};
+                background: transparent;
                 color: ${isSuccess ? '#32cd32' : '#ff6347'};
                 border: 1px solid ${isSuccess ? '#32cd32' : '#ff6347'};
             ">
@@ -3912,7 +3940,7 @@ const SearchManager = {
                     border-radius: 12px;
                     font-size: 0.75rem;
                     font-weight: bold;
-                    background: ${isFinalized ? 'rgba(0, 150, 255, 0.2)' : 'rgba(255, 193, 7, 0.2)'};
+                    background: transparent;
                     color: ${isFinalized ? '#0096ff' : '#ffc107'};
                     border: 1px solid ${isFinalized ? '#0096ff' : '#ffc107'};
                 ">
@@ -3936,31 +3964,31 @@ const SearchManager = {
             }
 
             transferInfo = `
-                <div style="background: rgba(0, 212, 255, 0.1); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
-                    <h3 style="margin: 0 0 1rem 0; color: rgb(24, 255, 178);"><i class="fas fa-exchange-alt"></i> Transfer Details</h3>
+                <div style="background: rgba(196, 248, 42, 0.1); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+                    <h3 style="margin: 0 0 1rem 0; color: #c4f82a;"><i class="fas fa-exchange-alt"></i> Transfer Details</h3>
                     <div style="display: grid; gap: 0.75rem;">
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>From:</strong>
-                            <span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline; font-family: monospace; word-break: break-all;">
+                            <span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline; font-family: monospace; word-break: break-all;">
                                 ${tx.tx.signer}
                             </span>
                         </div>
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>To:</strong>
-                            <span onclick="BlockExplorer.viewAddress('${recipient}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline; font-family: monospace; word-break: break-all;">
+                            <span onclick="BlockExplorer.viewAddress('${recipient}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline; font-family: monospace; word-break: break-all;">
                                 ${recipient}
                             </span>
                         </div>
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>Amount:</strong>
-                            <span style="font-weight: bold; color: rgb(24, 255, 178); font-size: 1.1em;">
+                            <span style="font-weight: bold; color: #c4f82a; font-size: 1.1em;">
                                 ${formattedAmount}
                             </span>
                         </div>
                         ${tx.metadata && tx.metadata.entry_slot ? `
                         <div style="display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center;">
                             <strong>Date:</strong>
-                            <span style="color: #b3b3b3;">
+                            <span style="color: #a1a1aa;">
                                 ${tx.tx.nonce ?
                                     new Date(tx.tx.nonce / 1000000).toLocaleString('fr-FR', {
                                         day: '2-digit',
@@ -4053,7 +4081,7 @@ const SearchManager = {
 
         const dateStr = tx.tx.nonce ? new Date(tx.tx.nonce / 1000000).toLocaleString() : '-';
         const blockLink = tx.metadata
-            ? `<span onclick="SearchManager.goToBlockBySlot(${tx.metadata.entry_height})" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;" title="Cliquer pour voir les détails du bloc">${tx.metadata.entry_height}</span> <span style="color: #666;">·</span> `
+            ? `<span onclick="SearchManager.goToBlockBySlot(${tx.metadata.entry_height})" style="cursor: pointer; color: #c4f82a; text-decoration: underline;" title="Cliquer pour voir les détails du bloc">${tx.metadata.entry_height}</span> <span style="color: #666;">·</span> `
             : '';
 
         const html = `
@@ -4070,7 +4098,7 @@ const SearchManager = {
                 <span class="tx-meta-value"><span class="tx-call-contract">${action.contract}</span><span class="tx-call-sep">.</span><span class="tx-call-function">${action.function}</span></span>
                 ${!isTransfer ? `
                     <span class="tx-meta-label">Signer</span>
-                    <span class="tx-meta-value"><span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: rgb(24, 255, 178); text-decoration: underline;">${tx.tx.signer}</span></span>
+                    <span class="tx-meta-value"><span onclick="BlockExplorer.viewAddress('${tx.tx.signer}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">${tx.tx.signer}</span></span>
                 ` : ''}
                 <span class="tx-meta-label">${tx.metadata ? 'Block' : 'Date'}</span>
                 <span class="tx-meta-value">${blockLink}${dateStr}</span>
@@ -4096,7 +4124,7 @@ const SearchManager = {
         const html = `
             <h2>Address Details</h2>
             <div style="margin: 2rem 0;">
-                <div><strong>Address:</strong> <span onclick="Utils.copyToClipboard('${address}')" style="cursor: pointer; color: rgb(24, 255, 178);">${Utils.formatHash(address, 16)}</span></div>
+                <div><strong>Address:</strong> <span onclick="Utils.copyToClipboard('${address}')" style="cursor: pointer; color: #c4f82a;">${Utils.formatHash(address, 16)}</span></div>
                 <h3 style="margin: 2rem 0 1rem 0;">Balances:</h3>
                 <div style="display: grid; gap: 0.5rem;">
                     ${balances.map(balance => `
