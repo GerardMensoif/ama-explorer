@@ -1408,7 +1408,9 @@ const PageManager = {
         set('supplyTotal', total);
         set('supplyMax', max);
         set('burntSupplyStat', burned);
-        set('supplyNotMined', total !== undefined && max !== undefined ? Math.max(0, max - total) : undefined);
+        // total_supply leaves burned coins out, so they are taken off here too
+        const allKnown = total !== undefined && max !== undefined && burned !== undefined;
+        set('supplyNotMined', allKnown ? Math.max(0, max - total - burned) : undefined);
 
         // The bar and the share line need circulating and the max cap. Staking
         // is shown as "Coming", so the bar carries circulating supply only.
@@ -1429,8 +1431,12 @@ const PageManager = {
         try {
             const data = await API.getRichList();
             const wallets = (data.richlist || []).filter(e => e.pk.startsWith('69TDon8KJ') || e.pk.startsWith('6969GaCysicY'));
-            if (wallets.length === 0) return;
-            const total = wallets.reduce((sum, e) => sum + (Number(e.float) || 0), 0);
+            // Both treasury wallets must be there with a real balance, or the figure stays a dash
+            const prefixes = ['69TDon8KJ', '6969GaCysicY'];
+            const complete = prefixes.every(p => wallets.some(e => e.pk.startsWith(p)))
+                && wallets.every(e => e.float !== null && e.float !== undefined && e.float !== '' && Number.isFinite(Number(e.float)));
+            if (!complete) return;
+            const total = wallets.reduce((sum, e) => sum + Number(e.float), 0);
             el.textContent = Math.round(total).toLocaleString('en-US');
             el.parentElement.classList.remove('is-unknown');
         } catch (error) {
