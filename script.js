@@ -1428,20 +1428,27 @@ const PageManager = {
     async loadTreasury() {
         const el = document.getElementById('supplyTreasury');
         if (!el) return;
+        const prefixes = ['69TDon8KJ', '6969GaCysicY'];
+        // A balance counts only as a finite number or a plain numeric string
+        const balance = v => {
+            if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+            if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
+            return null;
+        };
+        // Both treasury wallets must be there with a real balance, or the figure is a dash
+        let total = null;
         try {
             const data = await API.getRichList();
-            const wallets = (data.richlist || []).filter(e => e.pk.startsWith('69TDon8KJ') || e.pk.startsWith('6969GaCysicY'));
-            // Both treasury wallets must be there with a real balance, or the figure stays a dash
-            const prefixes = ['69TDon8KJ', '6969GaCysicY'];
-            const complete = prefixes.every(p => wallets.some(e => e.pk.startsWith(p)))
-                && wallets.every(e => e.float !== null && e.float !== undefined && e.float !== '' && Number.isFinite(Number(e.float)));
-            if (!complete) return;
-            const total = wallets.reduce((sum, e) => sum + Number(e.float), 0);
-            el.textContent = Math.round(total).toLocaleString('en-US');
-            el.parentElement.classList.remove('is-unknown');
+            const list = Array.isArray(data && data.richlist) ? data.richlist : [];
+            const wallets = list.filter(e => e && typeof e.pk === 'string' && prefixes.some(p => e.pk.startsWith(p)));
+            const balances = wallets.map(e => balance(e.float));
+            const complete = prefixes.every(p => wallets.some(e => e.pk.startsWith(p))) && balances.every(b => b !== null);
+            if (complete) total = balances.reduce((sum, b) => sum + b, 0);
         } catch (error) {
             console.error('Treasury figure not loaded:', error);
         }
+        el.textContent = total === null ? '—' : Math.round(total).toLocaleString('en-US');
+        el.parentElement.classList.toggle('is-unknown', total === null);
     },
 
     showBurnHelp() {
