@@ -64,6 +64,46 @@
                 </div>
             </div>
 
+            <section class="supply-card" aria-label="AMA supply">
+                <div class="supply-card-head">
+                    <div>
+                        <p class="supply-card-label">Circulating supply <button class="help-btn" onclick="PageManager.showSupplyHelp()" aria-label="Supply breakdown" title="Supply breakdown">?</button></p>
+                        <p class="supply-card-total is-unknown"><span id="circulatingSupply">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <p class="supply-card-share" id="supplyShare"></p>
+                </div>
+                <div class="supply-card-bar" id="supplyCardBar" role="img" aria-label="Supply figures are loading">
+                    <div class="supply-card-seg supply-card-circ" id="supplyBarCirc"></div>
+                    <div class="supply-card-seg supply-card-locked" id="supplyBarLocked"></div>
+                </div>
+                <div class="supply-card-grid">
+                    <div class="supply-fig">
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-circ"></span>Circulating</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyCirculating">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-locked"></span>Locked in vaults</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyLocked">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-rest"></span>Not yet mined</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyNotMined">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label">Total supply</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyTotal">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label">Burnt <button class="help-btn" onclick="PageManager.showBurnHelp()" aria-label="What is burnt supply?" title="What is burnt supply?">?</button></p>
+                        <p class="supply-fig-value is-unknown"><span id="burntSupplyStat">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label">Max supply</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyMax">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                </div>
+            </section>
+
             <div class="stats-grid">
                 <div class="stat-card">
                     <div class="stat-icon">
@@ -82,26 +122,6 @@
                     <div class="stat-content">
                         <h3 id="currentEpoch">-</h3>
                         <p>Current Epoch</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-coins"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="circulatingSupply">-</h3>
-                        <p>Circulating Supply <button class="help-btn" onclick="PageManager.showSupplyHelp()" aria-label="Supply breakdown" title="Supply breakdown">?</button></p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon">
-                        <i class="fas fa-fire"></i>
-                    </div>
-                    <div class="stat-content">
-                        <h3 id="burntSupplyStat">-</h3>
-                        <p>Burnt Supply <button class="help-btn" onclick="PageManager.showBurnHelp()" aria-label="What is burnt supply?" title="What is burnt supply?">?</button></p>
                     </div>
                 </div>
 

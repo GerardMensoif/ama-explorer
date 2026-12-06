@@ -192,13 +192,205 @@ body {
     margin-right: auto;
 }
 
-/* Rangée 1 : height, epoch, circulating, burnt (4 cartes) — rangée 2 : pflops, participation, tx/s (3 cartes) */
-.stats-grid .stat-card {
-    grid-column: span 3;
+/* Five tiles: height, epoch, pflops, participation, tx/s. Circulating and burnt
+   supply moved into the supply card above. Five in a row. */
+.stats-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+.stats-grid .stat-card,
 .stats-grid .stat-card:nth-child(n+5) {
-    grid-column: span 4;
+    grid-column: span 1;
+}
+
+@media (max-width: 1600px) {
+    /* three, then two */
+    .stats-grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+
+    .stats-grid .stat-card {
+        grid-column: span 2;
+    }
+
+    .stats-grid .stat-card:nth-child(n+4) {
+        grid-column: span 3;
+    }
+}
+
+/* Supply card (home): exact supply figures from /api/chain/stats */
+.supply-card {
+    max-width: 1600px;
+    margin: 0 auto 1.5rem auto;
+    padding: 1.5rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 16px;
+    backdrop-filter: blur(10px);
+}
+
+.supply-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.25rem 1.5rem;
+}
+
+.supply-card-label,
+.supply-fig-label {
+    color: #b3b3b3;
+    font-size: 0.9rem;
+}
+
+.supply-card-total {
+    margin-top: 0.15rem;
+    font-size: 2.4rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.supply-unit {
+    margin-left: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 400;
+    color: #b3b3b3;
+}
+
+.supply-card-total .supply-unit {
+    font-size: 1rem;
+}
+
+/* A figure that is not known yet shows a dash, with no unit */
+.is-unknown .supply-unit {
+    display: none;
+}
+
+.supply-card-share {
+    color: #b3b3b3;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.supply-card-bar {
+    display: flex;
+    height: 10px;
+    margin-top: 1rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.supply-card-seg {
+    height: 100%;
+    width: 0;
+    transition: width 0.4s ease;
+}
+
+.supply-card-circ {
+    background: linear-gradient(45deg, rgb(24, 255, 178), #0099cc);
+}
+
+.supply-card-locked {
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.supply-card-rest {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+/* Figures: a line above every row and between columns */
+.supply-card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 1.25rem 0 -1rem 0;
+}
+
+.supply-fig {
+    min-width: 0;
+    padding: 1rem 0.75rem 1rem 1.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.supply-fig:nth-child(3n+1) {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.supply-fig-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.supply-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.supply-fig-value {
+    margin-top: 0.15rem;
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .supply-card {
+        padding: 1.1rem;
+    }
+
+    .supply-card-total {
+        font-size: 1.9rem;
+    }
+
+    .supply-card-grid {
+        grid-template-columns: repeat(2, 1fr);
+        margin-bottom: -0.85rem;
+    }
+
+    .supply-fig,
+    .supply-fig:nth-child(3n+1) {
+        padding: 0.85rem 0 0.85rem 0.75rem;
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .supply-fig:nth-child(2n+1) {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .supply-fig-value {
+        font-size: 1rem;
+    }
+
+    .supply-fig-value .supply-unit {
+        margin-left: 0.25rem;
+        font-size: 0.75rem;
+    }
+}
+
+@media (max-width: 380px) {
+    .supply-card {
+        padding: 1rem;
+    }
+
+    .supply-fig-value {
+        font-size: 0.9rem;
+    }
+
+    .supply-fig-value .supply-unit {
+        font-size: 0.68rem;
+    }
 }
 
 @media (max-width: 1400px) {
@@ -208,9 +400,18 @@ body {
 }
 
 @media (max-width: 900px) {
+    /* two per row, the fifth on its own */
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .stats-grid .stat-card,
-    .stats-grid .stat-card:nth-child(n+5) {
-        grid-column: span 6;
+    .stats-grid .stat-card:nth-child(n+4) {
+        grid-column: span 1;
+    }
+
+    .stats-grid .stat-card:nth-child(5) {
+        grid-column: span 2;
     }
 }
 
@@ -1023,9 +1224,14 @@ body {
         grid-template-columns: 1fr;
     }
 
+    .stats-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
     .stats-grid .stat-card,
-    .stats-grid .stat-card:nth-child(n+5) {
-        grid-column: span 12;
+    .stats-grid .stat-card:nth-child(n+4),
+    .stats-grid .stat-card:nth-child(5) {
+        grid-column: span 1;
     }
 
     .page-header {
