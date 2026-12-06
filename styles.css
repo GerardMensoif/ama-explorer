@@ -376,14 +376,6 @@ h3 {
     background: #c4f82a;
 }
 
-.supply-card-locked {
-    background: #a1a1aa;
-}
-
-.supply-card-rest {
-    background: rgba(255, 255, 255, 0.2);
-}
-
 /* Figures: a line above every row and between columns */
 .supply-card-grid {
     display: grid;

@@ -1388,12 +1388,12 @@ const PageManager = {
     // received stays a dash, never 0.
     updateSupplyCard(stats) {
         const seen = this.supplySeen || (this.supplySeen = {});
-        for (const key of ['circulating', 'total_locked', 'total_supply', 'total_supply_y30', 'burned']) {
+        for (const key of ['circulating', 'total_supply', 'total_supply_y30', 'burned']) {
             const value = Number(stats[key]);
             if (stats[key] !== undefined && stats[key] !== null && Number.isFinite(value)) seen[key] = value;
         }
 
-        const { circulating, total_locked: locked, total_supply: total, total_supply_y30: max, burned } = seen;
+        const { circulating, total_supply: total, total_supply_y30: max, burned } = seen;
         const fmt = v => Math.round(v).toLocaleString('en-US');
         const set = (id, value) => {
             const el = document.getElementById(id);
@@ -1405,20 +1405,19 @@ const PageManager = {
 
         set('circulatingSupply', circulating);
         set('supplyCirculating', circulating);
-        set('supplyLocked', locked);
         set('supplyTotal', total);
         set('supplyMax', max);
         set('burntSupplyStat', burned);
         set('supplyNotMined', total !== undefined && max !== undefined ? Math.max(0, max - total) : undefined);
 
-        // The bar and the share line need circulating, locked and the max cap
-        const known = circulating !== undefined && locked !== undefined && max > 0;
+        // The bar and the share line need circulating and the max cap. Staking
+        // is shown as "Coming", so the bar carries circulating supply only.
+        const known = circulating !== undefined && max > 0;
         const pct = v => Math.min(100, Math.max(0, (v / max) * 100));
         document.getElementById('supplyBarCirc').style.width = known ? `${pct(circulating)}%` : '0';
-        document.getElementById('supplyBarLocked').style.width = known ? `${pct(locked)}%` : '0';
         document.getElementById('supplyShare').textContent = known ? `${pct(circulating).toFixed(1)}% of ${fmt(max)} max` : '';
         document.getElementById('supplyCardBar').setAttribute('aria-label', known
-            ? `Circulating ${fmt(circulating)} AMA, staked ${fmt(locked)} AMA, of ${fmt(max)} AMA maximum supply`
+            ? `Circulating ${fmt(circulating)} AMA of ${fmt(max)} AMA maximum supply`
             : 'Supply figures are not available right now');
     },
 
