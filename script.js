@@ -1,3 +1,6 @@
+// Hard cap on AMA supply.
+const MAX_SUPPLY = 1000000000;
+
 // Configuration de l'API
 // Réseau choisi selon le domaine (testnet-* => testnet) ; ?network=mainnet|testnet force le choix
 const NETWORKS = {
@@ -1388,12 +1391,15 @@ const PageManager = {
     // received stays a dash, never 0.
     updateSupplyCard(stats) {
         const seen = this.supplySeen || (this.supplySeen = {});
-        for (const key of ['circulating', 'total_supply', 'total_supply_y30', 'burned']) {
+        for (const key of ['circulating', 'total_supply', 'burned']) {
             const value = Number(stats[key]);
             if (stats[key] !== undefined && stats[key] !== null && Number.isFinite(value)) seen[key] = value;
         }
 
-        const { circulating, total_supply: total, total_supply_y30: max, burned } = seen;
+        const { circulating, total_supply: total, burned } = seen;
+        // Max supply is the 1,000,000,000 AMA hard cap. The node's total_supply_y30
+        // is only what emission reaches in 30 years, not the cap.
+        const max = MAX_SUPPLY;
         const fmt = v => Math.round(v).toLocaleString('en-US');
         const set = (id, value) => {
             const el = document.getElementById(id);
@@ -1491,7 +1497,7 @@ const PageManager = {
         modalBody.innerHTML = `
             <div class="participation-help">
                 <h2><i class="fas fa-coins"></i> AMA Supply</h2>
-                <p>Where the supply stands today against the protocol emission caps: what already circulates, what is locked in vaults, and how much can still be emitted within <strong>3 years</strong> (${Utils.formatNumber(y3)}) and at the <strong>30 year</strong> max cap (${Utils.formatNumber(y30)}).</p>
+                <p>Where the supply stands today against the protocol emission caps: what already circulates, what is locked in vaults, and how much can still be emitted within <strong>3 years</strong> (${Utils.formatNumber(y3)}) and within <strong>30 years</strong> (${Utils.formatNumber(y30)}). The hard cap is ${Utils.formatNumber(MAX_SUPPLY)} AMA.</p>
 
                 <div class="supply-bar">
                     <div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${fmt(circulating)} AMA"></div>
@@ -1500,8 +1506,8 @@ const PageManager = {
                     <div class="supply-seg supply-y30" style="width: ${y30Pct}%" title="Emittable between 3 and 30 years: ${fmt(y30 - y3)} AMA"></div>
                 </div>
                 <div class="supply-scale">
-                    <span class="supply-tick" style="left: ${pct(y3)}%">&#9650; 3y max cap &middot; ${Utils.formatNumber(y3)}</span>
-                    <span class="supply-tick supply-tick-end">30y max cap &middot; ${Utils.formatNumber(y30)}</span>
+                    <span class="supply-tick" style="left: ${pct(y3)}%">&#9650; 3y emission &middot; ${Utils.formatNumber(y3)}</span>
+                    <span class="supply-tick supply-tick-end">30y emission &middot; ${Utils.formatNumber(y30)}</span>
                 </div>
 
                 <div class="supply-legend">
@@ -1510,7 +1516,7 @@ const PageManager = {
                     <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - circulating - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
                     <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${y30Pct.toFixed(1)}%</span></div>
                 </div>
-                <p class="participation-note">Percentages are relative to the 30 year max cap of ${Utils.formatNumber(y30)} AMA.</p>
+                <p class="participation-note">Percentages are relative to the 30 year emission of ${Utils.formatNumber(y30)} AMA.</p>
             </div>
         `;
         document.getElementById('modal').style.display = 'block';
