@@ -1542,26 +1542,29 @@ const PageManager = {
         const startedAt = Date.now();
         let treasury = null;
         try {
-            // Each wallet's balance is read live: the rich list is cached for up
-            // to an hour, so it can miss a move between treasury wallets.
-            const readWallet = async pk => {
-                const [balance, vaults] = await Promise.all([API.getBalance(pk, 'AMA'), this.readWalletVaults(pk)]);
-                const free = ama(balance && balance.balance && balance.balance.float);
-                if (free === null) throw new Error('no balance for a treasury wallet');
-                const locked = vaults.reduce((sum, { v }) => {
-                    const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
-                    return sum + (held > 0n ? held : 0n);
-                }, 0n);
-                return { free, locked: Number(locked) / 1e9 };
-            };
-            // A few wallets at a time, so the node is not hit with every read at once.
-            const wallets = [];
+            // Every balance is read live and in one go, so a move between two
+            // treasury wallets has the least chance of being counted twice or
+            // missed. (The rich list is cached for up to an hour.)
+            const balances = await Promise.all(TREASURY_WALLETS.map(pk => API.getBalance(pk, 'AMA')));
+            if (run !== this.treasuryRun) return;
+            const free = balances.reduce((sum, balance) => {
+                const amount = ama(balance && balance.balance && balance.balance.float);
+                if (amount === null) throw new Error('no balance for a treasury wallet');
+                return sum + amount;
+            }, 0);
+            // Vaults change rarely; they are read a few wallets at a time.
+            let locked = 0n;
             for (let i = 0; i < TREASURY_WALLETS.length; i += 12) {
-                wallets.push(...await Promise.all(TREASURY_WALLETS.slice(i, i + 12).map(readWallet)));
+                const lists = await Promise.all(TREASURY_WALLETS.slice(i, i + 12).map(pk => this.readWalletVaults(pk)));
                 if (run !== this.treasuryRun) return;
+                for (const vaults of lists) {
+                    for (const { v } of vaults) {
+                        const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
+                        if (held > 0n) locked += held;
+                    }
+                }
             }
-            const sum = key => wallets.reduce((s, w) => s + w[key], 0);
-            treasury = { free: sum('free'), locked: sum('locked') };
+            treasury = { free, locked: Number(locked) / 1e9 };
         } catch (error) {
             console.error('Treasury figure not loaded:', error);
         }
