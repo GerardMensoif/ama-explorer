@@ -1,6 +1,13 @@
 // Hard cap on AMA supply.
 const MAX_SUPPLY = 1000000000;
 
+// Treasury wallets. Their free AMA is not in circulation; the first one also
+// holds the treasury's locked vault.
+const TREASURY_WALLETS = [
+    '69TDon8KJp3vicNeFR3dg5x5sKY8PJFLmoizX3RN31YL4fwr266AVcXgwy1mjCLy6M',
+    '6969GaCysicYUFd6JQhxG1QPwRvXdTGtWVCCAEgM6Kq1jcSMX7RySrSFU9WRHWbJyE',
+];
+
 // Configuration de l'API
 // Réseau choisi selon le domaine (testnet-* => testnet) ; ?network=mainnet|testnet force le choix
 const NETWORKS = {
@@ -1406,7 +1413,13 @@ const PageManager = {
             if (stats[key] !== undefined && stats[key] !== null && Number.isFinite(value)) seen[key] = value;
         }
 
-        const { circulating, total_supply: total, burned } = seen;
+        const { circulating: nodeCirculating, total_supply: total, burned } = seen;
+        // The node counts the treasury's free AMA as circulating. It is not, so it
+        // is taken off here; until the treasury is known, circulating stays a dash.
+        const treasury = this.treasury || null;
+        const circulating = nodeCirculating !== undefined && treasury
+            ? Math.max(0, nodeCirculating - treasury.free)
+            : undefined;
         // Max supply is the 1,000,000,000 AMA hard cap. The node's total_supply_y30
         // is only what emission reaches in 30 years, not the cap.
         const max = MAX_SUPPLY;
@@ -1424,6 +1437,7 @@ const PageManager = {
         set('supplyTotal', total);
         set('supplyMax', max);
         set('burntSupplyStat', burned);
+        set('supplyTreasury', treasury ? treasury.free + treasury.locked : undefined);
         // total_supply leaves burned coins out, so they are taken off here too
         const allKnown = total !== undefined && max !== undefined && burned !== undefined;
         set('supplyNotMined', allKnown ? Math.max(0, max - total - burned) : undefined);
@@ -1439,32 +1453,47 @@ const PageManager = {
             : 'Supply figures are not available right now');
     },
 
-    // Treasury = the two wallets the rich list tags as Treasury. Loaded once per
-    // home visit; stays a dash if the rich list does not answer.
+    // Treasury = free balance plus locked vaults of the treasury wallets. Loaded
+    // once per home visit; unknown (dashes) unless every wallet answers in full.
     async loadTreasury() {
-        const el = document.getElementById('supplyTreasury');
-        if (!el) return;
-        const prefixes = ['69TDon8KJ', '6969GaCysicY'];
-        // A balance counts only as a finite number or a plain numeric string
-        const balance = v => {
-            if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-            if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
-            return null;
-        };
-        // Both treasury wallets must be there with a real balance, or the figure is a dash
-        let total = null;
+        // A balance counts only as a finite, non-negative number of AMA. The node's
+        // "flat" value is too large for a JS number, so the AMA figure is read.
+        const ama = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+        let treasury = null;
         try {
-            const data = await API.getRichList();
-            const list = Array.isArray(data && data.richlist) ? data.richlist : [];
-            const wallets = list.filter(e => e && typeof e.pk === 'string' && prefixes.some(p => e.pk.startsWith(p)));
-            const balances = wallets.map(e => balance(e.float));
-            const complete = prefixes.every(p => wallets.some(e => e.pk.startsWith(p))) && balances.every(b => b !== null);
-            if (complete) total = balances.reduce((sum, b) => sum + b, 0);
+            const wallets = await Promise.all(TREASURY_WALLETS.map(async pk => {
+                const [balance, vaults] = await Promise.all([API.getBalance(pk, 'AMA'), this.readWalletVaults(pk)]);
+                const free = ama(balance && balance.balance && balance.balance.float);
+                if (free === null) throw new Error('no balance for a treasury wallet');
+                const locked = vaults.reduce((sum, { v }) => {
+                    const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
+                    return sum + (held > 0n ? held : 0n);
+                }, 0n);
+                return { free, locked: Number(locked) / 1e9 };
+            }));
+            const sum = key => wallets.reduce((s, w) => s + w[key], 0);
+            treasury = { free: sum('free'), locked: sum('locked') };
         } catch (error) {
             console.error('Treasury figure not loaded:', error);
         }
-        el.textContent = total === null ? '—' : Math.round(total).toLocaleString('en-US');
-        el.parentElement.classList.toggle('is-unknown', total === null);
+        this.treasury = treasury;
+        this.updateSupplyCard({});
+    },
+
+    // Every vault of one wallet, read straight from the contract state with the
+    // owner's own key prefix, so only its vaults load.
+    async readWalletVaults(address) {
+        const owner = Vecpak.base58Decode(address);
+        const enc = new TextEncoder();
+        const head = enc.encode('bic:lockup_vault:vault:');
+        const prefix = new Uint8Array(head.length + owner.length + 1);
+        prefix.set(head, 0);
+        prefix.set(owner, head.length);
+        prefix.set(enc.encode(':'), head.length + owner.length);
+        const bin = await API.getContractPrefix(prefix);
+        const td = new TextDecoder();
+        return Vecpak.decodePrefixListing(bin)
+            .map(({ key, value }) => ({ key: td.decode(key), v: Vecpak.decodeTerm(value, { o: 0 }) }));
     },
 
     showBurnHelp() {
@@ -1491,7 +1520,8 @@ const PageManager = {
     // Répartition de la supply : circulant + verrouillé vs caps d'émission 3 ans / 30 ans
     showSupplyHelp() {
         const s = AppState.stats || {};
-        const circulating = s.circulating || 0;
+        const treasuryFree = PageManager.treasury ? PageManager.treasury.free : 0;
+        const circulating = Math.max(0, (s.circulating || 0) - treasuryFree);
         const locked = s.total_locked || 0;
         const y3 = s.total_supply_y3 || 804065972;
         const y30 = s.total_supply_y30 || 1000000000;
@@ -1499,8 +1529,9 @@ const PageManager = {
         const pct = v => Math.max(0, (v / y30) * 100);
         const circPct = pct(circulating);
         const lockedPct = pct(locked);
-        const y3Pct = pct(y3 - circulating - locked);
-        const y30Pct = Math.max(0, 100 - circPct - lockedPct - y3Pct);
+        const treasuryPct = pct(treasuryFree);
+        const y3Pct = pct(y3 - circulating - treasuryFree - locked);
+        const y30Pct = Math.max(0, 100 - circPct - treasuryPct - lockedPct - y3Pct);
         const fmt = v => Math.round(v).toLocaleString('en-US');
 
         const modalBody = document.getElementById('modalBody');
@@ -1511,8 +1542,9 @@ const PageManager = {
 
                 <div class="supply-bar">
                     <div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${fmt(circulating)} AMA"></div>
+                    ${treasuryFree > 0 ? `<div class="supply-seg supply-treasury" style="width: ${treasuryPct}%" title="Treasury, not locked: ${fmt(treasuryFree)} AMA"></div>` : ''}
                     <div class="supply-seg supply-locked" style="width: ${lockedPct}%" title="Locked in vaults: ${fmt(locked)} AMA"></div>
-                    <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(Math.max(0, y3 - circulating - locked))} AMA"></div>
+                    <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(Math.max(0, y3 - circulating - treasuryFree - locked))} AMA"></div>
                     <div class="supply-seg supply-y30" style="width: ${y30Pct}%" title="Emittable between 3 and 30 years: ${fmt(y30 - y3)} AMA"></div>
                 </div>
                 <div class="supply-scale">
@@ -1522,8 +1554,9 @@ const PageManager = {
 
                 <div class="supply-legend">
                     <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${fmt(circulating)} AMA</strong> <span class="supply-pct">${circPct.toFixed(1)}%</span></div>
+                    ${treasuryFree > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury, not locked <strong>${fmt(treasuryFree)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
                     <div><span class="supply-swatch supply-locked"></span> Locked in vaults <strong>${fmt(locked)} AMA</strong> <span class="supply-pct">${lockedPct.toFixed(1)}%</span></div>
-                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - circulating - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
+                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - circulating - treasuryFree - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
                     <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${y30Pct.toFixed(1)}%</span></div>
                 </div>
                 <p class="participation-note">Percentages are relative to the 30 year emission of ${Utils.formatNumber(y30)} AMA.</p>
@@ -3132,19 +3165,9 @@ const PageManager = {
                 const statsData = await API.getStats();
                 if (statsData.stats) AppState.stats = statsData.stats;
             }
-            const owner = Vecpak.base58Decode(address);
-            const enc = new TextEncoder();
-            const head = enc.encode('bic:lockup_vault:vault:');
-            const prefix = new Uint8Array(head.length + owner.length + 1);
-            prefix.set(head, 0);
-            prefix.set(owner, head.length);
-            prefix.set(enc.encode(':'), head.length + owner.length);
-
-            const bin = await API.getContractPrefix(prefix);
             const td = new TextDecoder();
             const epoch = Math.floor((AppState.stats?.height || 0) / 100000);
-            const vaults = Vecpak.decodePrefixListing(bin)
-                .map(({ key, value }) => ({ key: td.decode(key), v: Vecpak.decodeTerm(value, { o: 0 }) }))
+            const vaults = (await this.readWalletVaults(address))
                 .filter(({ v }) => v.type && td.decode(v.type) === 'vest')
                 .map(({ key, v }) => {
                     const amount = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n);
@@ -3239,7 +3262,7 @@ const PageManager = {
                                 </div>
                                 <div class="address-col">
                                     <span class="address-link">${Utils.formatHash(entry.pk, 12)}</span>
-                                    ${(entry.pk.startsWith('69TDon8KJ') || entry.pk.startsWith('6969GaCysicY')) ? '<span class="team-badge">Treasury</span>' : ''}
+                                    ${TREASURY_WALLETS.includes(entry.pk) ? '<span class="team-badge">Treasury</span>' : ''}
                                 </div>
                                 <div class="balance-col">
                                     <span class="balance-amount">${Math.floor(balance).toLocaleString('en-US')} AMA</span>
