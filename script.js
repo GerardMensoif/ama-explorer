@@ -1528,7 +1528,7 @@ const PageManager = {
     // received stays a dash, never 0.
     updateSupplyCard(stats) {
         const seen = this.supplySeen || (this.supplySeen = {});
-        for (const key of ['circulating', 'total_supply', 'burned']) {
+        for (const key of ['circulating', 'total_supply', 'burned', 'total_locked']) {
             const value = Number(stats[key]);
             if (stats[key] !== undefined && stats[key] !== null && Number.isFinite(value)) seen[key] = value;
         }
@@ -1691,7 +1691,9 @@ const PageManager = {
         const ecosystem = treasury ? treasury.ecosystem : null;
         const foundationFree = treasury ? treasury.free + (ecosystem ? ecosystem.free : 0) : 0;
         const circulating = treasury && circKnown ? Math.max(0, nodeCirculating - foundationFree) : null;
-        const locked = s.total_locked || 0;
+        // The last locked figure the node sent; a stats update without it keeps the old one.
+        const lockedKnown = seen.total_locked !== undefined;
+        const locked = lockedKnown ? seen.total_locked : 0;
         const treasuryAll = treasury ? treasury.free + treasury.locked : 0;
         const ecosystemAll = ecosystem ? ecosystem.free + ecosystem.locked : 0;
         // Vaults outside the foundation: miners, investors and team.
@@ -1706,8 +1708,10 @@ const PageManager = {
         const lockedPct = pct(otherLocked);
         const treasuryPct = pct(treasuryAll);
         const ecosystemPct = pct(ecosystemAll);
-        const y3Pct = pct(y3 - nodeCirculating - locked);
-        const y30Pct = Math.max(0, 100 - pct(nodeCirculating) - pct(locked) - y3Pct);
+        const y3Pct = lockedKnown ? pct(y3 - nodeCirculating - locked) : 0;
+        // The last segment takes what is left, so the bar never runs past 100%.
+        const circSegPct = circulating === null ? pct(nodeCirculating) : circPct;
+        const y30Pct = lockedKnown ? Math.max(0, 100 - circSegPct - treasuryPct - ecosystemPct - lockedPct - y3Pct) : 0;
         const fmt = v => Math.round(v).toLocaleString('en-US');
 
         const modalBody = document.getElementById('modalBody');
@@ -1735,9 +1739,9 @@ const PageManager = {
                     <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circulating === null ? '—' : `${fmt(circulating)} AMA`}</strong> <span class="supply-pct">${circulating === null ? '' : `${shareText(circPct)}%`}</span></div>
                     ${treasuryAll > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury <strong>${fmt(treasuryAll)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
                     ${ecosystemAll > 0 ? `<div><span class="supply-swatch supply-ecosystem"></span> Ecosystem <strong>${fmt(ecosystemAll)} AMA</strong> <span class="supply-pct">${ecosystemPct.toFixed(1)}%</span></div>` : ''}
-                    <div><span class="supply-swatch supply-locked"></span> ${lockedLabel} <strong>${fmt(otherLocked)} AMA</strong> <span class="supply-pct">${lockedPct.toFixed(1)}%</span></div>
-                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
-                    <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${y30Pct.toFixed(1)}%</span></div>
+                    <div><span class="supply-swatch supply-locked"></span> ${lockedLabel} <strong>${lockedKnown ? `${fmt(otherLocked)} AMA` : '—'}</strong> <span class="supply-pct">${lockedKnown ? `${lockedPct.toFixed(1)}%` : ''}</span></div>
+                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${lockedKnown ? `${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA` : '—'}</strong> <span class="supply-pct">${lockedKnown ? `${y3Pct.toFixed(1)}%` : ''}</span></div>
+                    <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${lockedKnown ? `${y30Pct.toFixed(1)}%` : ''}</span></div>
                 </div>
                 <p class="participation-note">Percentages are relative to the 30 year emission of ${Utils.formatNumber(y30)} AMA.</p>
             </div>
