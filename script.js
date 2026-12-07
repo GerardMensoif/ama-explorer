@@ -2919,6 +2919,7 @@ const PageManager = {
         try {
             // Charger les balances (tous les symboles, zéro inclus)
             this.renderAddressBalances(await this.fetchAddressBalances(address));
+            this.loadAddressVesting(address);
 
             // Charger les transactions
             await this.loadAddressTransactions(address, 'all', 50);
@@ -2947,6 +2948,7 @@ const PageManager = {
 
                 // Recharger les balances (tous les symboles, zéro inclus)
                 this.renderAddressBalances(await this.fetchAddressBalances(address));
+                this.loadAddressVesting(address);
 
                 // Reload transactions
                 await this.loadAddressTransactions(address, typeFilter.value, parseInt(limitFilter.value));
@@ -3006,6 +3008,71 @@ const PageManager = {
         const prio = s => this.SYMBOL_PRIORITY[s] ?? 100;
         balances.sort((a, b) => (prio(a.symbol) - prio(b.symbol)) || a.symbol.localeCompare(b.symbol));
         return balances;
+    },
+
+    // Vesting vaults of one wallet (type "vest", node v1.6.7): read straight from
+    // the contract state with the owner's own key prefix, so only its vaults load.
+    async loadAddressVesting(address) {
+        const card = document.getElementById('addressVestingCard');
+        const container = document.getElementById('addressVesting');
+        if (!card || !container) return;
+        try {
+            if (!AppState.stats) {
+                const statsData = await API.getStats();
+                if (statsData.stats) AppState.stats = statsData.stats;
+            }
+            const owner = Vecpak.base58Decode(address);
+            const enc = new TextEncoder();
+            const head = enc.encode('bic:lockup_vault:vault:');
+            const prefix = new Uint8Array(head.length + owner.length + 1);
+            prefix.set(head, 0);
+            prefix.set(owner, head.length);
+            prefix.set(enc.encode(':'), head.length + owner.length);
+
+            const bin = await API.getContractPrefix(prefix);
+            const td = new TextDecoder();
+            const epoch = Math.floor((AppState.stats?.height || 0) / 100000);
+            const vaults = Vecpak.decodePrefixListing(bin)
+                .map(({ key, value }) => ({ key: td.decode(key), v: Vecpak.decodeTerm(value, { o: 0 }) }))
+                .filter(({ v }) => v.type && td.decode(v.type) === 'vest')
+                .map(({ key, v }) => {
+                    const amount = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n);
+                    const claimed = BigInt(v.claimed || 0n);
+                    const start = Number(v.mature_epoch);
+                    const end = Number(v.vest_end_epoch);
+                    let vested = 0n;
+                    if (epoch >= end) vested = amount;
+                    else if (epoch > start && end > start) vested = amount * BigInt(epoch - start) / BigInt(end - start);
+                    return { index: parseInt(key.replace(/^:/, ''), 10), amount, claimed, vested, start, end };
+                })
+                .sort((a, b) => a.index - b.index);
+
+            if (vaults.length === 0) {
+                card.style.display = 'none';
+                return;
+            }
+
+            const fmt = f => (Number(f) / 1e9).toLocaleString('en-US', { maximumFractionDigits: 2 });
+            const months = e => Math.max(0, Math.round(e / 51.84)); // 1.728 epochs a day x 30 days
+            const total = vaults.reduce((s, x) => s + x.amount - x.claimed, 0n);
+            const claimable = vaults.reduce((s, x) => s + (x.vested > x.claimed ? x.vested - x.claimed : 0n), 0n);
+            const first = Math.min(...vaults.map(x => x.start));
+
+            const row = (label, value) => `<div class="stat-row"><span>${label}</span><span>${value}</span></div>`;
+            container.innerHTML = [
+                row('Locked', `<strong>${fmt(total)} AMA</strong>`),
+                row('Claimable now', `${fmt(claimable)} AMA`),
+                row('Unlocking starts', `epoch ${first} · in about ${months(first - epoch)} months`),
+                ...vaults.map(x => row(
+                    `Vault #${x.index}`,
+                    `${fmt(x.amount)} AMA · monthly over ${months(x.end - x.start)} months`
+                )),
+            ].join('');
+            card.style.display = '';
+        } catch (error) {
+            console.warn('vesting vaults failed:', error);
+            card.style.display = 'none';
+        }
     },
 
     renderAddressBalances(balances) {
