@@ -22,6 +22,15 @@ jobs:
             "$(git rev-parse --short HEAD)" "$(date +%s)" > version.json
           cat version.json
 
+      - name: Stamp asset links with the release
+        # The server caches script.js and styles.css for a year, so each
+        # release gets its own URL and browsers fetch the new files.
+        run: |
+          v="$(git rev-parse --short HEAD)"
+          sed -i -e "s|href=\"/styles.css\"|href=\"/styles.css?v=$v\"|" \
+                 -e "s|src=\"/script.js\"|src=\"/script.js?v=$v\"|" index.html
+          grep -n "styles.css?v=\|script.js?v=" index.html
+
       - name: Rsync
         run: |
           rsync -avz --delete \
