@@ -3065,7 +3065,7 @@ const PageManager = {
                 row('Unlocking starts', `epoch ${first} · in about ${months(first - epoch)} months`),
                 ...vaults.map(x => row(
                     `Vault #${x.index}`,
-                    `${fmt(x.amount)} AMA · monthly over ${months(x.end - x.start)} months`
+                    x.end > x.start ? `${fmt(x.amount)} AMA · monthly over ${months(x.end - x.start)} months` : `${fmt(x.amount)} AMA · unlocks in full`
                 )),
             ].join('');
             card.style.display = '';
