@@ -1459,6 +1459,9 @@ const PageManager = {
         // A balance counts only as a finite, non-negative number of AMA. The node's
         // "flat" value is too large for a JS number, so the AMA figure is read.
         const ama = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+        // Only the newest load may publish, so a slow older answer can't bring back
+        // a figure after a newer load has failed.
+        const run = this.treasuryRun = (this.treasuryRun || 0) + 1;
         let treasury = null;
         try {
             const wallets = await Promise.all(TREASURY_WALLETS.map(async pk => {
@@ -1476,6 +1479,7 @@ const PageManager = {
         } catch (error) {
             console.error('Treasury figure not loaded:', error);
         }
+        if (run !== this.treasuryRun) return;
         this.treasury = treasury;
         this.updateSupplyCard({});
     },
@@ -1520,18 +1524,23 @@ const PageManager = {
     // Répartition de la supply : circulant + verrouillé vs caps d'émission 3 ans / 30 ans
     showSupplyHelp() {
         const s = AppState.stats || {};
-        const treasuryFree = PageManager.treasury ? PageManager.treasury.free : 0;
-        const circulating = Math.max(0, (s.circulating || 0) - treasuryFree);
+        // Same figures as the card: the treasury's free AMA is not circulating, and
+        // while the treasury is unknown circulating is a dash, never the node's number.
+        const seen = PageManager.supplySeen || {};
+        const nodeCirculating = seen.circulating !== undefined ? seen.circulating : (s.circulating || 0);
+        const treasury = PageManager.treasury || null;
+        const treasuryFree = treasury ? treasury.free : 0;
+        const circulating = treasury ? Math.max(0, nodeCirculating - treasuryFree) : null;
         const locked = s.total_locked || 0;
         const y3 = s.total_supply_y3 || 804065972;
         const y30 = s.total_supply_y30 || 1000000000;
 
         const pct = v => Math.max(0, (v / y30) * 100);
-        const circPct = pct(circulating);
+        const circPct = circulating === null ? 0 : pct(circulating);
         const lockedPct = pct(locked);
         const treasuryPct = pct(treasuryFree);
-        const y3Pct = pct(y3 - circulating - treasuryFree - locked);
-        const y30Pct = Math.max(0, 100 - circPct - treasuryPct - lockedPct - y3Pct);
+        const y3Pct = pct(y3 - nodeCirculating - locked);
+        const y30Pct = Math.max(0, 100 - pct(nodeCirculating) - lockedPct - y3Pct);
         const fmt = v => Math.round(v).toLocaleString('en-US');
 
         const modalBody = document.getElementById('modalBody');
@@ -1541,10 +1550,12 @@ const PageManager = {
                 <p>Where the supply stands today against the protocol emission caps: what already circulates, what is locked in vaults, and how much can still be emitted within <strong>3 years</strong> (${Utils.formatNumber(y3)}) and within <strong>30 years</strong> (${Utils.formatNumber(y30)}). The hard cap is ${Utils.formatNumber(MAX_SUPPLY)} AMA.</p>
 
                 <div class="supply-bar">
-                    <div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${fmt(circulating)} AMA"></div>
+                    ${circulating === null
+                        ? `<div class="supply-seg" style="width: ${pct(nodeCirculating)}%"></div>`
+                        : `<div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${fmt(circulating)} AMA"></div>`}
                     ${treasuryFree > 0 ? `<div class="supply-seg supply-treasury" style="width: ${treasuryPct}%" title="Treasury, not locked: ${fmt(treasuryFree)} AMA"></div>` : ''}
                     <div class="supply-seg supply-locked" style="width: ${lockedPct}%" title="Locked in vaults: ${fmt(locked)} AMA"></div>
-                    <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(Math.max(0, y3 - circulating - treasuryFree - locked))} AMA"></div>
+                    <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA"></div>
                     <div class="supply-seg supply-y30" style="width: ${y30Pct}%" title="Emittable between 3 and 30 years: ${fmt(y30 - y3)} AMA"></div>
                 </div>
                 <div class="supply-scale">
@@ -1553,10 +1564,10 @@ const PageManager = {
                 </div>
 
                 <div class="supply-legend">
-                    <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${fmt(circulating)} AMA</strong> <span class="supply-pct">${circPct.toFixed(1)}%</span></div>
+                    <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circulating === null ? '—' : `${fmt(circulating)} AMA`}</strong> <span class="supply-pct">${circulating === null ? '' : `${circPct.toFixed(1)}%`}</span></div>
                     ${treasuryFree > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury, not locked <strong>${fmt(treasuryFree)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
                     <div><span class="supply-swatch supply-locked"></span> Locked in vaults <strong>${fmt(locked)} AMA</strong> <span class="supply-pct">${lockedPct.toFixed(1)}%</span></div>
-                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - circulating - treasuryFree - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
+                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
                     <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${y30Pct.toFixed(1)}%</span></div>
                 </div>
                 <p class="participation-note">Percentages are relative to the 30 year emission of ${Utils.formatNumber(y30)} AMA.</p>
