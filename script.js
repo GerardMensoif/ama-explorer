@@ -2502,11 +2502,16 @@ const PageManager = {
                         min: function(context) {
                             const data = context.chart.data.datasets[0].data;
                             if (data && data.length > 0) {
-                                const values = data.map(point => point.y);
+                                // Les valeurs sont des nombres simples (pas des {x, y})
+                                const values = data
+                                    .map(point => (typeof point === 'number' ? point : point && point.y))
+                                    .filter(v => Number.isFinite(v));
+                                if (values.length === 0) return undefined;
                                 const min = Math.min(...values);
                                 const max = Math.max(...values);
                                 const range = max - min;
-                                return range > 0.1 ? min - range * 0.1 : min - 0.1;
+                                // Les PFLOPS ne sont jamais négatifs : plancher à 0
+                                return Math.max(0, range > 0.1 ? min - range * 0.1 : min - 0.1);
                             }
                             return undefined;
                         },
