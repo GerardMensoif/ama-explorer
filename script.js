@@ -1527,10 +1527,11 @@ const PageManager = {
         // Same figures as the card: the treasury's free AMA is not circulating, and
         // while the treasury is unknown circulating is a dash, never the node's number.
         const seen = PageManager.supplySeen || {};
-        const nodeCirculating = seen.circulating !== undefined ? seen.circulating : (s.circulating || 0);
+        const circKnown = seen.circulating !== undefined;
+        const nodeCirculating = circKnown ? seen.circulating : 0;
         const treasury = PageManager.treasury || null;
         const treasuryFree = treasury ? treasury.free : 0;
-        const circulating = treasury ? Math.max(0, nodeCirculating - treasuryFree) : null;
+        const circulating = treasury && circKnown ? Math.max(0, nodeCirculating - treasuryFree) : null;
         const locked = s.total_locked || 0;
         const y3 = s.total_supply_y3 || 804065972;
         const y30 = s.total_supply_y30 || 1000000000;
