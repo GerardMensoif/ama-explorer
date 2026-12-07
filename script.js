@@ -1538,22 +1538,16 @@ const PageManager = {
             this.updateSupplyCard({});
             return;
         }
+        // The figure is as old as the start of its load, however long the reads take.
+        const startedAt = Date.now();
         let treasury = null;
         try {
-            // One rich-list read holds every large wallet's free balance; a
-            // treasury wallet that is not on it is read on its own.
-            const rich = await API.getRichList();
-            const listed = new Map(((rich && rich.richlist) || [])
-                .filter(entry => !entry.symbol || entry.symbol === 'AMA')
-                .map(entry => [entry.pk, entry.float]));
+            // Each wallet's balance is read live: the rich list is cached for up
+            // to an hour, so it can miss a move between treasury wallets.
             const readWallet = async pk => {
-                let free = ama(listed.get(pk));
-                if (free === null) {
-                    const balance = await API.getBalance(pk, 'AMA');
-                    free = ama(balance && balance.balance && balance.balance.float);
-                }
+                const [balance, vaults] = await Promise.all([API.getBalance(pk, 'AMA'), this.readWalletVaults(pk)]);
+                const free = ama(balance && balance.balance && balance.balance.float);
                 if (free === null) throw new Error('no balance for a treasury wallet');
-                const vaults = await this.readWalletVaults(pk);
                 const locked = vaults.reduce((sum, { v }) => {
                     const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
                     return sum + (held > 0n ? held : 0n);
@@ -1573,7 +1567,7 @@ const PageManager = {
         }
         if (run !== this.treasuryRun) return;
         this.treasury = treasury;
-        this.treasuryAt = Date.now();
+        this.treasuryAt = startedAt;
         this.updateSupplyCard({});
     },
 
