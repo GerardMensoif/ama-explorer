@@ -376,6 +376,22 @@ h3 {
     background: #c4f82a;
 }
 
+.supply-card-treasury,
+.supply-treasury {
+    background: #ffffff;
+}
+
+.supply-card-ecosystem,
+.supply-ecosystem {
+    background: #00f0de;
+}
+
+.supply-card-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 /* Figures: a line above every row and between columns */
 .supply-card-grid {
     display: grid;
@@ -622,10 +638,6 @@ h3 {
 
 .supply-circ {
     background: #c4f82a;
-}
-
-.supply-treasury {
-    background: #ffffff;
 }
 
 .supply-locked {

@@ -70,18 +70,24 @@
             <section class="supply-card" aria-label="AMA supply">
                 <div class="supply-card-head">
                     <div>
-                        <p class="supply-card-label">Circulating supply <button class="help-btn" onclick="PageManager.showSupplyHelp()" aria-label="Supply breakdown" title="Supply breakdown">?</button></p>
+                        <p class="supply-card-label"><span class="supply-dot supply-card-circ"></span>Circulating supply <button class="help-btn" onclick="PageManager.showSupplyHelp()" aria-label="Supply breakdown" title="Supply breakdown">?</button></p>
                         <p class="supply-card-total is-unknown"><span id="circulatingSupply">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <p class="supply-card-share" id="supplyShare"></p>
                 </div>
                 <div class="supply-card-bar" id="supplyCardBar" role="img" aria-label="Supply figures are loading">
                     <div class="supply-card-seg supply-card-circ" id="supplyBarCirc"></div>
+                    <div class="supply-card-seg supply-card-treasury" id="supplyBarTreasury"></div>
+                    <div class="supply-card-seg supply-card-ecosystem" id="supplyBarEcosystem"></div>
                 </div>
                 <div class="supply-card-grid">
                     <div class="supply-fig">
-                        <p class="supply-fig-label"><span class="supply-dot supply-card-circ"></span>Circulating</p>
-                        <p class="supply-fig-value is-unknown"><span id="supplyCirculating">—</span><span class="supply-unit">AMA</span></p>
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-treasury"></span>Treasury</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyTreasury">—</span><span class="supply-unit">AMA</span></p>
+                    </div>
+                    <div class="supply-fig">
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-ecosystem"></span>Ecosystem</p>
+                        <p class="supply-fig-value" id="supplyEcosystemValue">Coming</p>
                     </div>
                     <div class="supply-fig">
                         <p class="supply-fig-label">Staked</p>
@@ -98,10 +104,6 @@
                     <div class="supply-fig">
                         <p class="supply-fig-label">Burned <button class="help-btn" onclick="PageManager.showBurnHelp()" aria-label="What is burned supply?" title="What is burned supply?">?</button></p>
                         <p class="supply-fig-value is-unknown"><span id="burntSupplyStat">—</span><span class="supply-unit">AMA</span></p>
-                    </div>
-                    <div class="supply-fig">
-                        <p class="supply-fig-label">Treasury</p>
-                        <p class="supply-fig-value is-unknown"><span id="supplyTreasury">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <div class="supply-fig">
                         <p class="supply-fig-label">Price</p>

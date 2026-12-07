@@ -4,9 +4,10 @@ const MAX_SUPPLY = 1000000000;
 // A share under 1% keeps two decimals, so a small figure never reads as 0.0%.
 const shareText = p => (p > 0 && p < 1 ? p.toFixed(2) : p.toFixed(1));
 
-// Treasury wallets: the two treasury wallets, then the foundation's 67
-// validator wallets, which the December 2026 fork left unlocked. Their free AMA
-// is not in circulation.
+// Foundation wallets. Everything they hold, free or locked, is Treasury, except
+// what sits in the ecosystem wallets below. None of it is in circulation.
+// The two treasury wallets, then the foundation's validator wallets, which the
+// December 2026 fork left unlocked.
 const TREASURY_WALLETS = [
     '69TDon8KJp3vicNeFR3dg5x5sKY8PJFLmoizX3RN31YL4fwr266AVcXgwy1mjCLy6M',
     '6969GaCysicYUFd6JQhxG1QPwRvXdTGtWVCCAEgM6Kq1jcSMX7RySrSFU9WRHWbJyE',
@@ -77,7 +78,55 @@ const TREASURY_WALLETS = [
     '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',
+    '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',
 ];
+
+// Ecosystem allocation wallets. Until one is set, Ecosystem shows "Coming" and
+// its AMA is counted in Treasury.
+const ECOSYSTEM_WALLETS = [];
 
 // Configuration de l'API
 // Réseau choisi selon le domaine (testnet-* => testnet) ; ?network=mainnet|testnet force le choix
@@ -1485,11 +1534,13 @@ const PageManager = {
         }
 
         const { circulating: nodeCirculating, total_supply: total, burned } = seen;
-        // The node counts the treasury's free AMA as circulating. It is not, so it
+        // The node counts the foundation's free AMA as circulating. It is not, so it
         // is taken off here; until the treasury is known, circulating stays a dash.
         const treasury = this.treasury || null;
+        const ecosystem = treasury ? treasury.ecosystem : null;
+        const foundationFree = treasury ? treasury.free + (ecosystem ? ecosystem.free : 0) : 0;
         const circulating = nodeCirculating !== undefined && treasury
-            ? Math.max(0, nodeCirculating - treasury.free)
+            ? Math.max(0, nodeCirculating - foundationFree)
             : undefined;
         // Max supply is the 1,000,000,000 AMA hard cap. The node's total_supply_y30
         // is only what emission reaches in 30 years, not the cap.
@@ -1504,11 +1555,20 @@ const PageManager = {
         };
 
         set('circulatingSupply', circulating);
-        set('supplyCirculating', circulating);
         set('supplyTotal', total);
         set('supplyMax', max);
         set('burntSupplyStat', burned);
-        set('supplyTreasury', treasury ? treasury.free + treasury.locked : undefined);
+        const treasuryAll = treasury ? treasury.free + treasury.locked : undefined;
+        const ecosystemAll = ecosystem ? ecosystem.free + ecosystem.locked : undefined;
+        set('supplyTreasury', treasuryAll);
+        // With no ecosystem wallet set, the cell keeps its "Coming" text.
+        if (ECOSYSTEM_WALLETS.length) {
+            const cell = document.getElementById('supplyEcosystemValue');
+            if (cell && !document.getElementById('supplyEcosystem')) {
+                cell.innerHTML = '<span id="supplyEcosystem">—</span><span class="supply-unit">AMA</span>';
+            }
+            set('supplyEcosystem', ecosystemAll);
+        }
         // total_supply leaves burned coins out, so they are taken off here too
         const allKnown = total !== undefined && max !== undefined && burned !== undefined;
         set('supplyNotMined', allKnown ? Math.max(0, max - total - burned) : undefined);
@@ -1518,9 +1578,11 @@ const PageManager = {
         const known = circulating !== undefined && max > 0;
         const pct = v => Math.min(100, Math.max(0, (v / max) * 100));
         document.getElementById('supplyBarCirc').style.width = known ? `${pct(circulating)}%` : '0';
+        document.getElementById('supplyBarTreasury').style.width = known ? `${pct(treasuryAll)}%` : '0';
+        document.getElementById('supplyBarEcosystem').style.width = known && ecosystemAll !== undefined ? `${pct(ecosystemAll)}%` : '0';
         document.getElementById('supplyShare').textContent = known ? `${shareText(pct(circulating))}% of ${fmt(max)} max` : '';
         document.getElementById('supplyCardBar').setAttribute('aria-label', known
-            ? `Circulating ${fmt(circulating)} AMA of ${fmt(max)} AMA maximum supply`
+            ? `Circulating ${fmt(circulating)} AMA, Treasury ${fmt(treasuryAll)} AMA${ecosystemAll !== undefined ? `, Ecosystem ${fmt(ecosystemAll)} AMA` : ''} of ${fmt(max)} AMA maximum supply`
             : 'Supply figures are not available right now');
     },
 
@@ -1543,28 +1605,34 @@ const PageManager = {
         let treasury = null;
         try {
             // Every balance is read live and in one go, so a move between two
-            // treasury wallets has the least chance of being counted twice or
+            // foundation wallets has the least chance of being counted twice or
             // missed. (The rich list is cached for up to an hour.)
-            const balances = await Promise.all(TREASURY_WALLETS.map(pk => API.getBalance(pk, 'AMA')));
+            const wallets = [...TREASURY_WALLETS, ...ECOSYSTEM_WALLETS];
+            const balances = await Promise.all(wallets.map(pk => API.getBalance(pk, 'AMA')));
             if (run !== this.treasuryRun) return;
-            const free = balances.reduce((sum, balance) => {
+            const free = balances.map(balance => {
                 const amount = ama(balance && balance.balance && balance.balance.float);
-                if (amount === null) throw new Error('no balance for a treasury wallet');
-                return sum + amount;
-            }, 0);
+                if (amount === null) throw new Error('no balance for a foundation wallet');
+                return amount;
+            });
             // Vaults change rarely; they are read a few wallets at a time.
-            let locked = 0n;
-            for (let i = 0; i < TREASURY_WALLETS.length; i += 12) {
-                const lists = await Promise.all(TREASURY_WALLETS.slice(i, i + 12).map(pk => this.readWalletVaults(pk)));
+            const locked = [];
+            for (let i = 0; i < wallets.length; i += 12) {
+                const lists = await Promise.all(wallets.slice(i, i + 12).map(pk => this.readWalletVaults(pk)));
                 if (run !== this.treasuryRun) return;
                 for (const vaults of lists) {
-                    for (const { v } of vaults) {
+                    locked.push(vaults.reduce((sum, { v }) => {
                         const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
-                        if (held > 0n) locked += held;
-                    }
+                        return held > 0n ? sum + held : sum;
+                    }, 0n));
                 }
             }
-            treasury = { free, locked: Number(locked) / 1e9 };
+            const part = (from, to) => ({
+                free: free.slice(from, to).reduce((sum, v) => sum + v, 0),
+                locked: Number(locked.slice(from, to).reduce((sum, v) => sum + v, 0n)) / 1e9,
+            });
+            const split = TREASURY_WALLETS.length;
+            treasury = { ...part(0, split), ecosystem: ECOSYSTEM_WALLETS.length ? part(split, wallets.length) : null };
         } catch (error) {
             console.error('Treasury figure not loaded:', error);
         }
@@ -1620,18 +1688,26 @@ const PageManager = {
         const circKnown = seen.circulating !== undefined;
         const nodeCirculating = circKnown ? seen.circulating : 0;
         const treasury = PageManager.treasury || null;
-        const treasuryFree = treasury ? treasury.free : 0;
-        const circulating = treasury && circKnown ? Math.max(0, nodeCirculating - treasuryFree) : null;
+        const ecosystem = treasury ? treasury.ecosystem : null;
+        const foundationFree = treasury ? treasury.free + (ecosystem ? ecosystem.free : 0) : 0;
+        const circulating = treasury && circKnown ? Math.max(0, nodeCirculating - foundationFree) : null;
         const locked = s.total_locked || 0;
+        const treasuryAll = treasury ? treasury.free + treasury.locked : 0;
+        const ecosystemAll = ecosystem ? ecosystem.free + ecosystem.locked : 0;
+        // Vaults outside the foundation: miners, investors and team.
+        const otherLocked = Math.max(0, locked - (treasury ? treasury.locked : 0) - (ecosystem ? ecosystem.locked : 0));
+        // Without the treasury figure the foundation's vaults can't be told apart.
+        const lockedLabel = treasury ? 'Locked for miners, investors and team' : 'Locked in vaults';
         const y3 = s.total_supply_y3 || 804065972;
         const y30 = s.total_supply_y30 || 1000000000;
 
         const pct = v => Math.max(0, (v / y30) * 100);
         const circPct = circulating === null ? 0 : pct(circulating);
-        const lockedPct = pct(locked);
-        const treasuryPct = pct(treasuryFree);
+        const lockedPct = pct(otherLocked);
+        const treasuryPct = pct(treasuryAll);
+        const ecosystemPct = pct(ecosystemAll);
         const y3Pct = pct(y3 - nodeCirculating - locked);
-        const y30Pct = Math.max(0, 100 - pct(nodeCirculating) - lockedPct - y3Pct);
+        const y30Pct = Math.max(0, 100 - pct(nodeCirculating) - pct(locked) - y3Pct);
         const fmt = v => Math.round(v).toLocaleString('en-US');
 
         const modalBody = document.getElementById('modalBody');
@@ -1644,8 +1720,9 @@ const PageManager = {
                     ${circulating === null
                         ? `<div class="supply-seg" style="width: ${pct(nodeCirculating)}%"></div>`
                         : `<div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${fmt(circulating)} AMA"></div>`}
-                    ${treasuryFree > 0 ? `<div class="supply-seg supply-treasury" style="width: ${treasuryPct}%" title="Treasury, not locked: ${fmt(treasuryFree)} AMA"></div>` : ''}
-                    <div class="supply-seg supply-locked" style="width: ${lockedPct}%" title="Locked in vaults: ${fmt(locked)} AMA"></div>
+                    ${treasuryAll > 0 ? `<div class="supply-seg supply-treasury" style="width: ${treasuryPct}%" title="Treasury: ${fmt(treasuryAll)} AMA"></div>` : ''}
+                    ${ecosystemAll > 0 ? `<div class="supply-seg supply-ecosystem" style="width: ${ecosystemPct}%" title="Ecosystem: ${fmt(ecosystemAll)} AMA"></div>` : ''}
+                    <div class="supply-seg supply-locked" style="width: ${lockedPct}%" title="${lockedLabel}: ${fmt(otherLocked)} AMA"></div>
                     <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA"></div>
                     <div class="supply-seg supply-y30" style="width: ${y30Pct}%" title="Emittable between 3 and 30 years: ${fmt(y30 - y3)} AMA"></div>
                 </div>
@@ -1656,8 +1733,9 @@ const PageManager = {
 
                 <div class="supply-legend">
                     <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circulating === null ? '—' : `${fmt(circulating)} AMA`}</strong> <span class="supply-pct">${circulating === null ? '' : `${shareText(circPct)}%`}</span></div>
-                    ${treasuryFree > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury, not locked <strong>${fmt(treasuryFree)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
-                    <div><span class="supply-swatch supply-locked"></span> Locked in vaults <strong>${fmt(locked)} AMA</strong> <span class="supply-pct">${lockedPct.toFixed(1)}%</span></div>
+                    ${treasuryAll > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury <strong>${fmt(treasuryAll)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
+                    ${ecosystemAll > 0 ? `<div><span class="supply-swatch supply-ecosystem"></span> Ecosystem <strong>${fmt(ecosystemAll)} AMA</strong> <span class="supply-pct">${ecosystemPct.toFixed(1)}%</span></div>` : ''}
+                    <div><span class="supply-swatch supply-locked"></span> ${lockedLabel} <strong>${fmt(otherLocked)} AMA</strong> <span class="supply-pct">${lockedPct.toFixed(1)}%</span></div>
                     <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
                     <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${y30Pct.toFixed(1)}%</span></div>
                 </div>
@@ -3364,7 +3442,7 @@ const PageManager = {
                                 </div>
                                 <div class="address-col">
                                     <span class="address-link">${Utils.formatHash(entry.pk, 12)}</span>
-                                    ${TREASURY_WALLETS.includes(entry.pk) ? '<span class="team-badge">Treasury</span>' : ''}
+                                    ${TREASURY_WALLETS.includes(entry.pk) ? '<span class="team-badge">Treasury</span>' : ECOSYSTEM_WALLETS.includes(entry.pk) ? '<span class="team-badge">Ecosystem</span>' : ''}
                                 </div>
                                 <div class="balance-col">
                                     <span class="balance-amount">${Math.floor(balance).toLocaleString('en-US')} AMA</span>
