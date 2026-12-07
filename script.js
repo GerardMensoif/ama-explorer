@@ -1,11 +1,82 @@
 // Hard cap on AMA supply.
 const MAX_SUPPLY = 1000000000;
 
-// Treasury wallets. Their free AMA is not in circulation; the first one also
-// holds the treasury's locked vault.
+// A share under 1% keeps two decimals, so a small figure never reads as 0.0%.
+const shareText = p => (p > 0 && p < 1 ? p.toFixed(2) : p.toFixed(1));
+
+// Treasury wallets: the two treasury wallets, then the foundation's 67
+// validator wallets, which the December 2026 fork left unlocked. Their free AMA
+// is not in circulation.
 const TREASURY_WALLETS = [
     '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',
+    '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',
 ];
 
 // Configuration de l'API
@@ -1447,14 +1518,14 @@ const PageManager = {
         const known = circulating !== undefined && max > 0;
         const pct = v => Math.min(100, Math.max(0, (v / max) * 100));
         document.getElementById('supplyBarCirc').style.width = known ? `${pct(circulating)}%` : '0';
-        document.getElementById('supplyShare').textContent = known ? `${pct(circulating).toFixed(1)}% of ${fmt(max)} max` : '';
+        document.getElementById('supplyShare').textContent = known ? `${shareText(pct(circulating))}% of ${fmt(max)} max` : '';
         document.getElementById('supplyCardBar').setAttribute('aria-label', known
             ? `Circulating ${fmt(circulating)} AMA of ${fmt(max)} AMA maximum supply`
             : 'Supply figures are not available right now');
     },
 
     // Treasury = free balance plus locked vaults of the treasury wallets. Loaded
-    // once per home visit; unknown (dashes) unless every wallet answers in full.
+    // on a home visit; unknown (dashes) unless every wallet answers in full.
     async loadTreasury() {
         // A balance counts only as a finite, non-negative number of AMA. The node's
         // "flat" value is too large for a JS number, so the AMA figure is read.
@@ -1462,18 +1533,39 @@ const PageManager = {
         // Only the newest load may publish, so a slow older answer can't bring back
         // a figure after a newer load has failed.
         const run = this.treasuryRun = (this.treasuryRun || 0) + 1;
+        // A figure read less than a minute ago is shown again as it is.
+        if (this.treasury && Date.now() - this.treasuryAt < 60000) {
+            this.updateSupplyCard({});
+            return;
+        }
         let treasury = null;
         try {
-            const wallets = await Promise.all(TREASURY_WALLETS.map(async pk => {
-                const [balance, vaults] = await Promise.all([API.getBalance(pk, 'AMA'), this.readWalletVaults(pk)]);
-                const free = ama(balance && balance.balance && balance.balance.float);
+            // One rich-list read holds every large wallet's free balance; a
+            // treasury wallet that is not on it is read on its own.
+            const rich = await API.getRichList();
+            const listed = new Map(((rich && rich.richlist) || [])
+                .filter(entry => !entry.symbol || entry.symbol === 'AMA')
+                .map(entry => [entry.pk, entry.float]));
+            const readWallet = async pk => {
+                let free = ama(listed.get(pk));
+                if (free === null) {
+                    const balance = await API.getBalance(pk, 'AMA');
+                    free = ama(balance && balance.balance && balance.balance.float);
+                }
                 if (free === null) throw new Error('no balance for a treasury wallet');
+                const vaults = await this.readWalletVaults(pk);
                 const locked = vaults.reduce((sum, { v }) => {
                     const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
                     return sum + (held > 0n ? held : 0n);
                 }, 0n);
                 return { free, locked: Number(locked) / 1e9 };
-            }));
+            };
+            // A few wallets at a time, so the node is not hit with every read at once.
+            const wallets = [];
+            for (let i = 0; i < TREASURY_WALLETS.length; i += 12) {
+                wallets.push(...await Promise.all(TREASURY_WALLETS.slice(i, i + 12).map(readWallet)));
+                if (run !== this.treasuryRun) return;
+            }
             const sum = key => wallets.reduce((s, w) => s + w[key], 0);
             treasury = { free: sum('free'), locked: sum('locked') };
         } catch (error) {
@@ -1481,6 +1573,7 @@ const PageManager = {
         }
         if (run !== this.treasuryRun) return;
         this.treasury = treasury;
+        this.treasuryAt = Date.now();
         this.updateSupplyCard({});
     },
 
@@ -1565,7 +1658,7 @@ const PageManager = {
                 </div>
 
                 <div class="supply-legend">
-                    <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circulating === null ? '—' : `${fmt(circulating)} AMA`}</strong> <span class="supply-pct">${circulating === null ? '' : `${circPct.toFixed(1)}%`}</span></div>
+                    <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circulating === null ? '—' : `${fmt(circulating)} AMA`}</strong> <span class="supply-pct">${circulating === null ? '' : `${shareText(circPct)}%`}</span></div>
                     ${treasuryFree > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury, not locked <strong>${fmt(treasuryFree)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
                     <div><span class="supply-swatch supply-locked"></span> Locked in vaults <strong>${fmt(locked)} AMA</strong> <span class="supply-pct">${lockedPct.toFixed(1)}%</span></div>
                     <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA</strong> <span class="supply-pct">${y3Pct.toFixed(1)}%</span></div>
