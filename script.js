@@ -422,6 +422,16 @@ const Utils = {
 // Un argument encodé est une chaîne base58 contenant un terme vecpak :
 // 0x00 null, 0x01 true, 0x02 false, 0x03 int (varint signé), 0x05 bytes,
 // 0x06 liste, 0x07 map (clés = bytes utf8).
+// Un enregistrement bic:epoch:validators:height:* est soit une liste de pk (ancien format), soit
+// {validators, mask_active} : un slash ne réécrit que le masque (bit à 1 = actif, MSB en premier).
+// Renvoie les pk base58 des validateurs actifs.
+function setActive(rec) {
+    const list = Array.isArray(rec) ? rec : ((rec && rec.validators) || []);
+    const mask = !Array.isArray(rec) && rec && rec.mask_active;
+    const active = mask ? list.filter((_, i) => (mask[i >> 3] >> (7 - (i & 7))) & 1) : list;
+    return active.map(pk => Vecpak.base58Encode(pk));
+}
+
 const Vecpak = {
     B58: '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz',
 
@@ -2097,24 +2107,39 @@ const PageManager = {
                 // préfixe = 7 premiers chiffres de la hauteur paddée sur 12 → toutes les
                 // écritures bic:epoch:validators:height: de l'epoch
                 const trainersPrefix = 'bic:epoch:validators:height:' + String(epoch * 100000).padStart(12, '0').slice(0, 7);
+                // Set de l'epoch précédente : sert à repérer les mineurs dont c'est la première epoch
+                const prevPrefix = 'bic:epoch:validators:height:' + String(Math.max(epoch - 1, 0) * 100000).padStart(12, '0').slice(0, 7);
 
                 // Validateurs par sols (score d'epoch) + vaults (stake délégué)
-                const [validators, vaults, trainersBin] = await Promise.all([
+                const [validators, vaults, trainersBin, prevBin] = await Promise.all([
                     API.getValidators(),
                     this.fetchVaults(),
                     API.getContractPrefix(trainersPrefix).catch(() => new Uint8Array(0)),
+                    API.getContractPrefix(prevPrefix).catch(() => null),
                 ]);
+
+                // Membres du set de l'epoch précédente (premier enregistrement = set complet de l'epoch).
+                // null si indisponible : on ne déclare alors personne "First epoch".
+                let prevSet = null;
+                try {
+                    const prevSets = prevBin ? Vecpak.decodePrefixListing(prevBin)
+                        .map(({ key, value }) => ({ h: new TextDecoder().decode(key), set: setActive(Vecpak.decodeTerm(value, { o: 0 })) }))
+                        .sort((a, b) => (a.h < b.h ? -1 : 1)) : [];
+                    if (prevSets.length) prevSet = new Set(prevSets[0].set);
+                } catch (e) {
+                    console.error('Previous epoch set decoding failed:', e);
+                }
 
                 // Slashés = présents dans le set au début de l'epoch mais plus dans le set courant
                 // (même diff que kv_get_trainers_removed côté node)
                 let removedValidators = [];
                 try {
                     const sets = Vecpak.decodePrefixListing(trainersBin)
-                        .map(({ key, value }) => ({ h: new TextDecoder().decode(key), set: Vecpak.decodeTerm(value, { o: 0 }) }))
+                        .map(({ key, value }) => ({ h: new TextDecoder().decode(key), set: setActive(Vecpak.decodeTerm(value, { o: 0 })) }))
                         .sort((a, b) => (a.h < b.h ? -1 : 1));
                     if (sets.length > 1) {
-                        const current = new Set(sets[sets.length - 1].set.map(pk => Vecpak.base58Encode(pk)));
-                        removedValidators = sets[0].set.map(pk => Vecpak.base58Encode(pk)).filter(pk => !current.has(pk));
+                        const current = new Set(sets[sets.length - 1].set);
+                        removedValidators = sets[0].set.filter(pk => !current.has(pk));
                     }
                 } catch (e) {
                     console.error('Slashed validators detection failed:', e);
@@ -2169,7 +2194,16 @@ const PageManager = {
                         // l'epoch pour un slashé) sans stake suffisant => Sol
                         isVaultValidator: v.stakedFlat >= MIN_VAULT_STAKE_FLAT,
                         isSolsValidator: v.sols > 0 || ((!!v.inValidatorSet || !!v.isSlashed) && v.stakedFlat < MIN_VAULT_STAKE_FLAT),
-                    }));
+                        // Il soumet des sols sans être dans le set de l'epoch (retiré lors de
+                        // l'epoch précédente, ou pas encore entré) : ses sols sont acceptées
+                        // sur la chaîne mais ne comptent ni dans le total ni dans le reward
+                        // (epoch::next ne paie que les solveurs présents dans le set).
+                        notInSet: v.sols > 0 && !v.inValidatorSet && !v.isSlashed && v.stakedFlat < MIN_VAULT_STAKE_FLAT,
+                    }))
+                    // Parmi les mineurs hors set : ceux qui n'étaient pas non plus dans le set de
+                    // l'epoch précédente en sont à leur première epoch (ils entrent le prochain
+                    // epoch s'ils finissent dans le top 33) ; les autres ont été exclus du set.
+                    .map(v => ({ ...v, firstEpoch: !!v.notInSet && prevSet !== null && !prevSet.has(v.address) }));
 
                 // Type Sol toujours en premier, puis sols décroissants, puis APY du vault
                 // adossé — les slashés se classent normalement, seul leur badge les signale
@@ -2181,7 +2215,8 @@ const PageManager = {
                 // Conserver les entrées pour le détail APY (bouton "?")
                 AppState.validatorsByAddress = Object.fromEntries(merged.map(v => [v.address, v]));
 
-                const totalScore = merged.reduce((sum, v) => sum + v.sols, 0);
+                // total des sols qui comptent : ceux des membres du set (base du partage du reward)
+                const totalScore = merged.reduce((sum, v) => sum + (v.notInSet ? 0 : v.sols), 0);
                 const topValidator = merged.length > 0 ? Utils.formatHash(merged[0].address, 8) : 'N/A';
 
                 // Update statistics
@@ -2230,7 +2265,8 @@ const PageManager = {
             return;
         }
 
-        const totalScore = validators.reduce((sum, v) => sum + v.sols, 0);
+        // base du pourcentage : seuls les sols des membres du set comptent pour le reward
+        const totalScore = validators.reduce((sum, v) => sum + (v.notInSet ? 0 : v.sols), 0);
         const fmtAma = flat => (Number(flat) / 1e9).toLocaleString('en-US', { maximumFractionDigits: 0 });
 
         const html = `
@@ -2240,6 +2276,7 @@ const PageManager = {
                         <th style="width: 80px;">Rank</th>
                         <th>Validator Address</th>
                         <th style="width: 140px;">Type</th>
+                        <th style="width: 130px;">Status</th>
                         <th style="width: 120px; text-align: right;">Sols</th>
                         <th style="width: 110px; text-align: right;">Percentage</th>
                         <th style="width: 150px; text-align: right;">Vault Stake</th>
@@ -2248,16 +2285,24 @@ const PageManager = {
                 </thead>
                 <tbody>
                     ${validators.map((v, index) => {
+                        // la couronne va au premier validateur dont les sols comptent (pas à un mineur hors set)
+                        const crownIndex = validators.findIndex(x => !x.notInSet);
                         const percentage = totalScore > 0 ? ((v.sols / totalScore) * 100).toFixed(2) : '0.00';
                         const badges = [
                             v.isSolsValidator ? '<span class="vtype-badge vtype-sols">Sol</span>' : '',
                             v.isVaultValidator ? '<span class="vtype-badge vtype-vault">Vault</span>' : '',
-                            v.isSlashed ? '<span class="vtype-badge vtype-slashed" title="Removed from the validator set this epoch">Slashed</span>' : '',
                         ].join('');
+                        // Statut vis-à-vis du set de l'epoch courante (colonne dédiée)
+                        const status =
+                            v.isSlashed ? '<span class="vtype-badge vtype-slashed" title="Removed from the validator set this epoch">Slashed</span>'
+                            : v.firstEpoch ? '<span class="vtype-badge vtype-first" title="First epoch of mining: not in this epoch\'s validator set yet. Its sols are accepted but earn no reward; it joins the set next epoch if it ends in the top 33 solvers.">First epoch</span>'
+                            : v.notInSet ? '<span class="vtype-badge vtype-notinset" title="Not in this epoch\'s validator set (it was in the previous epoch\'s set, then removed or excluded): its sols are accepted but not counted, and earn no reward">Not in set</span>'
+                            : v.inValidatorSet ? '<span class="vtype-badge vtype-inset" title="In this epoch\'s validator set">In set</span>'
+                            : '';
                         return `
-                            <tr>
+                            <tr${v.notInSet ? ' style="opacity: 0.55;"' : ''}>
                                 <td style="text-align: center;">
-                                    ${index === 0 ? '<i class="fas fa-crown" style="color: gold;"></i>' : '#' + (index + 1)}
+                                    ${index === crownIndex ? '<i class="fas fa-crown" style="color: gold;"></i>' : '#' + (index + 1)}
                                 </td>
                                 <td>
                                     <span onclick="BlockExplorer.viewAddress('${v.address}')" style="cursor: pointer; color: #c4f82a; text-decoration: underline;">
@@ -2265,11 +2310,12 @@ const PageManager = {
                                     </span>
                                 </td>
                                 <td>${badges}</td>
+                                <td>${status}</td>
                                 <td style="text-align: right; font-weight: 600;">
                                     ${v.sols > 0 ? Utils.formatNumber(v.sols) : '<span style="color: #666;">—</span>'}
                                 </td>
                                 <td style="text-align: right;">
-                                    ${v.sols > 0 ? `${percentage}%` : '<span style="color: #666;">—</span>'}
+                                    ${v.sols > 0 && !v.notInSet ? `${percentage}%` : '<span style="color: #666;">—</span>'}
                                 </td>
                                 <td style="text-align: right;">
                                     ${v.stakedFlat > 0n ? `${fmtAma(v.stakedFlat)} AMA` : '<span style="color: #666;">—</span>'}
@@ -2925,6 +2971,7 @@ const PageManager = {
             // Charger les balances (tous les symboles, zéro inclus)
             this.renderAddressBalances(await this.fetchAddressBalances(address));
             this.loadAddressVesting(address);
+            this.loadAddressValidatorStatus(address);
 
             // Charger les transactions
             await this.loadAddressTransactions(address, 'all', 50);
@@ -2932,6 +2979,64 @@ const PageManager = {
         } catch (error) {
             console.error('Error loading address page:', error);
             Utils.showToast('Error loading address data', 'error');
+        }
+    },
+
+    // Statut de validateur d'une adresse pour l'epoch courant : même logique que la page
+    // Validators (set courant, retirés via mask_active, set de l'epoch précédente).
+    // Renvoie null si l'adresse n'a aucun rôle de validateur/mineur dans l'epoch.
+    async fetchAddressValidatorStatus(address) {
+        const statsData = await API.getStats();
+        const stats = statsData?.stats || {};
+        const epoch = Math.floor((stats.height || 0) / 100000);
+        const sv = (stats.validators || {})[address] || null;
+        const prefixOf = e => 'bic:epoch:validators:height:' + String(Math.max(e, 0) * 100000).padStart(12, '0').slice(0, 7);
+        const readSets = async (e) => {
+            const bin = await API.getContractPrefix(prefixOf(e));
+            return Vecpak.decodePrefixListing(bin)
+                .map(({ key, value }) => ({ h: new TextDecoder().decode(key), set: setActive(Vecpak.decodeTerm(value, { o: 0 })) }))
+                .sort((a, b) => (a.h < b.h ? -1 : 1));
+        };
+        const [cur, prev] = await Promise.all([readSets(epoch).catch(() => []), readSets(epoch - 1).catch(() => null)]);
+
+        const sols = Number(sv?.sols || 0);
+        const stakedFlat = BigInt(sv?.staked_flat || 0);
+        const inSet = !!sv?.in_validator_set;
+        const current = cur.length ? new Set(cur[cur.length - 1].set) : new Set();
+        const slashed = cur.length > 1 && cur[0].set.includes(address) && !current.has(address);
+        const wasInPrev = prev && prev.length ? prev[0].set.includes(address) : null;
+        const minStake = 1000000000000000n; // 1M AMA
+        const notInSet = sols > 0 && !inSet && !slashed && stakedFlat < minStake;
+        let state = null;
+        if (slashed) state = 'slashed';
+        else if (notInSet) state = (wasInPrev === false) ? 'first' : 'notinset';
+        else if (inSet) state = 'inset';
+        return state ? { state, epoch, sols } : null;
+    },
+
+    async loadAddressValidatorStatus(address) {
+        const card = document.getElementById('addressValidatorCard');
+        const box = document.getElementById('addressValidator');
+        if (!card || !box) return;
+        try {
+            const st = await this.fetchAddressValidatorStatus(address);
+            if (!st) { card.style.display = 'none'; return; }
+            const n = Utils.formatNumber(st.sols);
+            const view = {
+                slashed: ['<span class="vtype-badge vtype-slashed">Slashed</span>',
+                    `Removed from the validator set during epoch ${st.epoch}.`],
+                first: ['<span class="vtype-badge vtype-first">First epoch</span>',
+                    `First epoch of mining: its ${n} sols this epoch are accepted but earn no reward. It joins the validator set next epoch if it ends in the top 33 solvers.`],
+                notinset: ['<span class="vtype-badge vtype-notinset">Not in set</span>',
+                    `Not in the validator set of epoch ${st.epoch}: its ${n} sols are accepted but not counted and earn no reward.`],
+                inset: ['<span class="vtype-badge vtype-inset">In set</span>',
+                    `In the validator set of epoch ${st.epoch}` + (st.sols > 0 ? `, with ${n} sols this epoch.` : '.')],
+            }[st.state];
+            box.innerHTML = `<div>${view[0]}</div><p style="margin: 0.6rem 0 0; color: #a1a1aa;">${view[1]}</p>`;
+            card.style.display = '';
+        } catch (e) {
+            console.warn('Validator status unavailable:', e);
+            card.style.display = 'none';
         }
     },
 
@@ -2954,6 +3059,7 @@ const PageManager = {
                 // Recharger les balances (tous les symboles, zéro inclus)
                 this.renderAddressBalances(await this.fetchAddressBalances(address));
                 this.loadAddressVesting(address);
+                this.loadAddressValidatorStatus(address);
 
                 // Reload transactions
                 await this.loadAddressTransactions(address, typeFilter.value, parseInt(limitFilter.value));
