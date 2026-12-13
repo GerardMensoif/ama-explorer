@@ -386,6 +386,77 @@ h3 {
     background: #00f0de;
 }
 
+.supply-card-miners,
+.supply-miners {
+    background: #8a8f98;
+}
+
+.supply-card-investors,
+.supply-investors {
+    background: #a78bfa;
+}
+
+/* Locked in vaults: one row per group, each bar its share of all locked AMA */
+.supply-lockups {
+    margin-top: 1.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.supply-locked-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0.4rem;
+}
+
+.supply-locked-head .supply-fig-value {
+    margin-top: 0;
+}
+
+.supply-locked-share {
+    margin-left: 0.6rem;
+    color: #c4f82a;
+}
+
+.supply-lock-row {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr) 11rem 4rem;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.55rem 0;
+}
+
+.supply-lock-track {
+    height: 8px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.supply-lock-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    transition: width 0.4s ease;
+}
+
+.supply-lock-value {
+    margin-top: 0;
+    text-align: right;
+}
+
+.supply-lock-pct {
+    text-align: right;
+    color: #a1a1aa;
+    font-size: 1.25rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
 .supply-card-label {
     display: flex;
     align-items: center;
@@ -409,6 +480,32 @@ h3 {
 .supply-fig:nth-child(4n+1) {
     padding-left: 0;
     border-left: 0;
+}
+
+/* Six figures in one row; three a row on mid widths */
+.supply-card-grid-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.supply-card-grid-6 .supply-fig {
+    padding-left: 1.5rem;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.supply-card-grid-6 .supply-fig:nth-child(6n+1) {
+    padding-left: 0;
+    border-left: 0;
+}
+
+@media (max-width: 1200px) and (min-width: 769px) {
+    .supply-card-grid-6 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .supply-card-grid-6 .supply-fig:nth-child(3n+1) {
+        padding-left: 0;
+        border-left: 0;
+    }
 }
 
 .supply-fig-label {
@@ -457,6 +554,31 @@ h3 {
     .supply-fig:nth-child(2n+1) {
         padding-left: 0;
         border-left: 0;
+    }
+
+    .supply-card-grid-6 .supply-fig {
+        padding: 0.875rem 0 0.875rem 0.75rem;
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .supply-card-grid-6 .supply-fig:nth-child(2n+1) {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    /* Locked rows: name and figure on one line, the bar below */
+    .supply-lock-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.35rem 0.75rem;
+    }
+
+    .supply-lock-track {
+        grid-column: 1 / -1;
+        order: 3;
+    }
+
+    .supply-lock-pct {
+        display: none;
     }
 
     .supply-fig-value {

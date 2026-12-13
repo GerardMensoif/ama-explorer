@@ -70,27 +70,47 @@
             <section class="supply-card" aria-label="AMA supply">
                 <div class="supply-card-head">
                     <div>
-                        <p class="supply-card-label"><span class="supply-dot supply-card-circ"></span>Circulating supply <button class="help-btn" onclick="PageManager.showSupplyHelp()" aria-label="Supply breakdown" title="Supply breakdown">?</button></p>
+                        <p class="supply-card-label">Circulating supply <button class="help-btn" onclick="PageManager.showSupplyHelp()" aria-label="Supply breakdown" title="Supply breakdown">?</button></p>
                         <p class="supply-card-total is-unknown"><span id="circulatingSupply">—</span><span class="supply-unit">AMA</span></p>
                     </div>
                     <p class="supply-card-share" id="supplyShare"></p>
                 </div>
                 <div class="supply-card-bar" id="supplyCardBar" role="img" aria-label="Supply figures are loading">
                     <div class="supply-card-seg supply-card-circ" id="supplyBarCirc"></div>
-                    <div class="supply-card-seg supply-card-treasury" id="supplyBarTreasury"></div>
-                    <div class="supply-card-seg supply-card-ecosystem" id="supplyBarEcosystem"></div>
                 </div>
-                <div class="supply-card-grid">
-                    <div class="supply-fig">
+                <div class="supply-lockups">
+                    <div class="supply-locked-head">
+                        <p class="supply-fig-label">Locked in vaults</p>
+                        <p class="supply-fig-value is-unknown"><span id="supplyLockedTotal">—</span><span class="supply-unit">AMA</span><span class="supply-locked-share" id="supplyLockedShare"></span></p>
+                    </div>
+                    <div class="supply-lock-row">
                         <p class="supply-fig-label"><span class="supply-dot supply-card-treasury"></span>Treasury</p>
-                        <p class="supply-fig-value is-unknown"><span id="supplyTreasury">—</span><span class="supply-unit">AMA</span></p>
+                        <div class="supply-lock-track"><div class="supply-lock-fill supply-card-treasury" id="supplyLockBarTreasury"></div></div>
+                        <p class="supply-fig-value supply-lock-value is-unknown"><span id="supplyLockTreasury">—</span><span class="supply-unit">AMA</span></p>
+                        <p class="supply-lock-pct" id="supplyLockPctTreasury"></p>
                     </div>
-                    <div class="supply-fig">
+                    <div class="supply-lock-row">
                         <p class="supply-fig-label"><span class="supply-dot supply-card-ecosystem"></span>Ecosystem</p>
-                        <p class="supply-fig-value" id="supplyEcosystemValue">Coming</p>
+                        <div class="supply-lock-track"><div class="supply-lock-fill supply-card-ecosystem" id="supplyLockBarEcosystem"></div></div>
+                        <p class="supply-fig-value supply-lock-value is-unknown"><span id="supplyLockEcosystem">—</span><span class="supply-unit">AMA</span></p>
+                        <p class="supply-lock-pct" id="supplyLockPctEcosystem"></p>
                     </div>
+                    <div class="supply-lock-row">
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-miners"></span>Miners</p>
+                        <div class="supply-lock-track"><div class="supply-lock-fill supply-card-miners" id="supplyLockBarMiners"></div></div>
+                        <p class="supply-fig-value supply-lock-value is-unknown"><span id="supplyLockMiners">—</span><span class="supply-unit">AMA</span></p>
+                        <p class="supply-lock-pct" id="supplyLockPctMiners"></p>
+                    </div>
+                    <div class="supply-lock-row">
+                        <p class="supply-fig-label"><span class="supply-dot supply-card-investors"></span>Investors</p>
+                        <div class="supply-lock-track"><div class="supply-lock-fill supply-card-investors" id="supplyLockBarInvestors"></div></div>
+                        <p class="supply-fig-value supply-lock-value is-unknown"><span id="supplyLockInvestors">—</span><span class="supply-unit">AMA</span></p>
+                        <p class="supply-lock-pct" id="supplyLockPctInvestors"></p>
+                    </div>
+                </div>
+                <div class="supply-card-grid supply-card-grid-6">
                     <div class="supply-fig">
-                        <p class="supply-fig-label">Staked</p>
+                        <p class="supply-fig-label">Staking</p>
                         <p class="supply-fig-value">Coming</p>
                     </div>
                     <div class="supply-fig">

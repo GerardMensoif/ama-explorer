@@ -4,10 +4,9 @@ const MAX_SUPPLY = 1000000000;
 // A share under 1% keeps two decimals, so a small figure never reads as 0.0%.
 const shareText = p => (p > 0 && p < 1 ? p.toFixed(2) : p.toFixed(1));
 
-// Foundation wallets. Everything they hold, free or locked, is Treasury, except
-// what sits in the ecosystem wallets below. None of it is in circulation.
-// The two treasury wallets, then the foundation's validator wallets, which the
-// December 2026 fork left unlocked.
+// Foundation wallets: the two treasury wallets, then the foundation's validator
+// wallets. Their vaults are Treasury on the supply card (except the ecosystem
+// lock below); their free AMA counts as circulating, as the node counts it.
 const TREASURY_WALLETS = [
     '69TDon8KJp3vicNeFR3dg5x5sKY8PJFLmoizX3RN31YL4fwr266AVcXgwy1mjCLy6M',
     '6969GaCysicYUFd6JQhxG1QPwRvXdTGtWVCCAEgM6Kq1jcSMX7RySrSFU9WRHWbJyE',
@@ -124,9 +123,25 @@ const TREASURY_WALLETS = [
     '7mGyA1nrPbXqKRc8xN5m6k3Lu1NcGmmznm8BtCCUYj4wVRgGMkY5LNBApWczJa9yVi',
 ];
 
-// Ecosystem allocation wallets. Until one is set, Ecosystem shows "Coming" and
-// its AMA is counted in Treasury.
-const ECOSYSTEM_WALLETS = [];
+const TREASURY_SET = new Set(TREASURY_WALLETS);
+
+// Locked supply groups. A vault carries no label on chain, only its owner and
+// unlock schedule, so a vault is grouped by those:
+// - Ecosystem: the ecosystem lock, 1M vaults that vest until epoch 4153,
+//   whoever holds them (slices go to validators as incentive);
+// - Treasury: any other vault of a foundation wallet;
+// - Investors: vaults that vest until epoch 2910;
+// - Miners: every other vault.
+const ECOSYSTEM_VEST_END = 4153;
+const INVESTOR_VEST_END = 2910;
+const LOCK_GROUPS = ['treasury', 'ecosystem', 'miners', 'investors'];
+const lockGroup = (owner, vault) => {
+    const end = vault.vest_end_epoch === null || vault.vest_end_epoch === undefined ? null : Number(vault.vest_end_epoch);
+    if (end === ECOSYSTEM_VEST_END) return 'ecosystem';
+    if (TREASURY_SET.has(owner)) return 'treasury';
+    if (end === INVESTOR_VEST_END) return 'investors';
+    return 'miners';
+};
 
 // Configuration de l'API
 // Réseau choisi selon le domaine (testnet-* => testnet) ; ?network=mainnet|testnet force le choix
@@ -663,12 +678,20 @@ const Vecpak = {
     // encodée en liste vide quand il n'y a aucune entrée. Les clés contiennent
     // des octets bruts (pk 48o) donc on ne les convertit pas en chaînes.
     decodePrefixListing(data) {
-        if (data.length === 0) return [];
+        const { entries, cursor } = this.decodePrefixPage(data);
+        if (cursor) console.warn('get_prefix: résultat paginé, entrées suivantes ignorées');
+        return entries;
+    },
+
+    // One page of /api/contract/get_prefix: its entries, and the cursor of the
+    // next page (null on the last page or in the old, unpaged format).
+    decodePrefixPage(data) {
+        if (data.length === 0) return { entries: [], cursor: null };
         const ref = { o: 0 };
         const t = data[ref.o++];
         if (t === 0x06) {
             const n = Number(this.decodeVarint(data, ref));
-            if (n === 0) return [];
+            if (n === 0) return { entries: [], cursor: null };
             throw new Error('Unexpected non-empty list in prefix listing');
         }
         if (t !== 0x07) throw new Error('Unexpected prefix listing type ' + t);
@@ -687,10 +710,12 @@ const Vecpak = {
                 }
             } catch (e) { /* pas le format paginé */ }
             if (fields.rows && ref.o === data.length) {
+                let cursor = null;
                 if (fields.cursor && fields.cursor[0] !== 0x00) {
-                    console.warn('get_prefix: résultat paginé, entrées suivantes ignorées');
+                    const c = this.decodeTerm(fields.cursor, { o: 0 });
+                    cursor = c instanceof Uint8Array ? td.decode(c) : String(c);
                 }
-                return this.decodePrefixListing(fields.rows);
+                return { entries: this.decodePrefixPage(fields.rows).entries, cursor };
             }
             ref.o = save;
         }
@@ -700,7 +725,7 @@ const Vecpak = {
             const value = this.readBytesTerm(data, ref);
             out.push({ key, value });
         }
-        return out;
+        return { entries: out, cursor: null };
     },
 
     // Cherche un champ "amount" entier dans les arguments parsés
@@ -994,10 +1019,25 @@ const API = {
     },
 
     // Lecture brute du contract state par préfixe (réponse binaire vecpak)
-    async getContractPrefix(prefix) {
-        const response = await fetch(`${API_BASE}/api/contract/get_prefix`, { method: 'POST', body: prefix });
+    async getContractPrefix(prefix, cursor = null) {
+        const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+        const response = await fetch(`${API_BASE}/api/contract/get_prefix${query}`, { method: 'POST', body: prefix });
         if (!response.ok) throw new Error(`get_prefix HTTP ${response.status}`);
         return new Uint8Array(await response.arrayBuffer());
+    },
+
+    // Every entry under a prefix. The node sends 1,000 rows a page, so the
+    // pages are followed until the last one.
+    async getContractPrefixAll(prefix) {
+        const entries = [];
+        let cursor = null;
+        for (let page = 0; page < 200; page++) {
+            const result = Vecpak.decodePrefixPage(await this.getContractPrefix(prefix, cursor));
+            entries.push(...result.entries);
+            cursor = result.cursor;
+            if (!cursor) return entries;
+        }
+        throw new Error('get_prefix: too many pages');
     },
 
     // Transactions dans un block
@@ -1276,7 +1316,7 @@ const PageManager = {
                 AppState.lastHeight = statsData.stats.height;  // Initialiser la hauteur
                 this.updateStats(statsData.stats);
             }
-            this.loadTreasury();
+            this.loadLockups();
 
             // Charger les derniers blocks
             await this.loadLatestBlocks();
@@ -1301,9 +1341,9 @@ const PageManager = {
             if (statsData.stats) AppState.stats = statsData.stats;
         }
 
-        const [vaultsBin, commissionsBin] = await Promise.all([
-            API.getContractPrefix('bic:lockup_vault:vault:'),
-            API.getContractPrefix('bic:lockup_vault:validator_commission:'),
+        const [vaultEntries, commissionEntries] = await Promise.all([
+            API.getContractPrefixAll('bic:lockup_vault:vault:'),
+            API.getContractPrefixAll('bic:lockup_vault:validator_commission:'),
         ]);
 
         const epoch = Math.floor((AppState.stats?.height || 0) / 100000);
@@ -1311,11 +1351,11 @@ const PageManager = {
 
         // commissions par validateur (clé = pk 48 octets)
         const commissions = {};
-        for (const { key, value } of Vecpak.decodePrefixListing(commissionsBin)) {
+        for (const { key, value } of commissionEntries) {
             commissions[Vecpak.base58Encode(key)] = Vecpak.decodeTerm(value, { o: 0 });
         }
 
-        return Vecpak.decodePrefixListing(vaultsBin).map(({ key, value }) => {
+        return vaultEntries.map(({ key, value }) => {
             const v = Vecpak.decodeTerm(value, { o: 0 });
             // clé = <owner 48 octets>:<index>
             const owner = Vecpak.base58Encode(key.slice(0, 48));
@@ -1533,15 +1573,7 @@ const PageManager = {
             if (stats[key] !== undefined && stats[key] !== null && Number.isFinite(value)) seen[key] = value;
         }
 
-        const { circulating: nodeCirculating, total_supply: total, burned } = seen;
-        // The node counts the foundation's free AMA as circulating. It is not, so it
-        // is taken off here; until the treasury is known, circulating stays a dash.
-        const treasury = this.treasury || null;
-        const ecosystem = treasury ? treasury.ecosystem : null;
-        const foundationFree = treasury ? treasury.free + (ecosystem ? ecosystem.free : 0) : 0;
-        const circulating = nodeCirculating !== undefined && treasury
-            ? Math.max(0, nodeCirculating - foundationFree)
-            : undefined;
+        const { circulating, total_supply: total, burned } = seen;
         // Max supply is the 1,000,000,000 AMA hard cap. The node's total_supply_y30
         // is only what emission reaches in 30 years, not the cap.
         const max = MAX_SUPPLY;
@@ -1556,89 +1588,69 @@ const PageManager = {
 
         set('circulatingSupply', circulating);
         set('supplyTotal', total);
-        set('supplyMax', max);
         set('burntSupplyStat', burned);
-        const treasuryAll = treasury ? treasury.free + treasury.locked : undefined;
-        const ecosystemAll = ecosystem ? ecosystem.free + ecosystem.locked : undefined;
-        set('supplyTreasury', treasuryAll);
-        // With no ecosystem wallet set, the cell keeps its "Coming" text.
-        if (ECOSYSTEM_WALLETS.length) {
-            const cell = document.getElementById('supplyEcosystemValue');
-            if (cell && !document.getElementById('supplyEcosystem')) {
-                cell.innerHTML = '<span id="supplyEcosystem">—</span><span class="supply-unit">AMA</span>';
-            }
-            set('supplyEcosystem', ecosystemAll);
-        }
         // total_supply leaves burned coins out, so they are taken off here too
-        const allKnown = total !== undefined && max !== undefined && burned !== undefined;
+        const allKnown = total !== undefined && burned !== undefined;
         set('supplyNotMined', allKnown ? Math.max(0, max - total - burned) : undefined);
 
-        // The bar and the share line need circulating and the max cap. Staking
-        // is shown as "Coming", so the bar carries circulating supply only.
-        const known = circulating !== undefined && max > 0;
+        // The bar carries circulating supply only, against the max cap.
+        const known = circulating !== undefined;
         const pct = v => Math.min(100, Math.max(0, (v / max) * 100));
         document.getElementById('supplyBarCirc').style.width = known ? `${pct(circulating)}%` : '0';
-        document.getElementById('supplyBarTreasury').style.width = known ? `${pct(treasuryAll)}%` : '0';
-        document.getElementById('supplyBarEcosystem').style.width = known && ecosystemAll !== undefined ? `${pct(ecosystemAll)}%` : '0';
         document.getElementById('supplyShare').textContent = known ? `${shareText(pct(circulating))}% of ${fmt(max)} max` : '';
         document.getElementById('supplyCardBar').setAttribute('aria-label', known
-            ? `Circulating ${fmt(circulating)} AMA, Treasury ${fmt(treasuryAll)} AMA${ecosystemAll !== undefined ? `, Ecosystem ${fmt(ecosystemAll)} AMA` : ''} of ${fmt(max)} AMA maximum supply`
+            ? `Circulating ${fmt(circulating)} AMA of ${fmt(max)} AMA maximum supply`
             : 'Supply figures are not available right now');
+
+        // Locked in vaults, per group. Each group's bar is its share of all locked AMA.
+        const lockups = this.lockups || null;
+        set('supplyLockedTotal', lockups ? lockups.total : undefined);
+        document.getElementById('supplyLockedShare').textContent = lockups && total > 0
+            ? `${Math.min(100, (lockups.total / total) * 100).toFixed(1)}%`
+            : '';
+        for (const group of LOCK_GROUPS) {
+            const name = group[0].toUpperCase() + group.slice(1);
+            const value = lockups ? lockups[group] : undefined;
+            const share = lockups && lockups.total > 0 ? (value / lockups.total) * 100 : null;
+            set(`supplyLock${name}`, value);
+            document.getElementById(`supplyLockBar${name}`).style.width = share === null ? '0' : `${share}%`;
+            document.getElementById(`supplyLockPct${name}`).textContent = share === null ? '' : `${shareText(share)}%`;
+        }
     },
 
-    // Treasury = free balance plus locked vaults of the treasury wallets. Loaded
-    // on a home visit; unknown (dashes) unless every wallet answers in full.
-    async loadTreasury() {
-        // A balance counts only as a finite, non-negative number of AMA. The node's
-        // "flat" value is too large for a JS number, so the AMA figure is read.
-        const ama = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+    // Locked supply: every vault on chain, read live and summed per group.
+    // Loaded on a home visit; unknown (dashes) unless every page answers.
+    async loadLockups() {
         // Only the newest load may publish, so a slow older answer can't bring back
         // a figure after a newer load has failed.
-        const run = this.treasuryRun = (this.treasuryRun || 0) + 1;
+        const run = this.lockupsRun = (this.lockupsRun || 0) + 1;
         // A figure read less than a minute ago is shown again as it is.
-        if (this.treasury && Date.now() - this.treasuryAt < 60000) {
+        if (this.lockups && Date.now() - this.lockupsAt < 60000) {
             this.updateSupplyCard({});
             return;
         }
         // The figure is as old as the start of its load, however long the reads take.
         const startedAt = Date.now();
-        let treasury = null;
+        let lockups = null;
         try {
-            // Every balance is read live and in one go, so a move between two
-            // foundation wallets has the least chance of being counted twice or
-            // missed. (The rich list is cached for up to an hour.)
-            const wallets = [...TREASURY_WALLETS, ...ECOSYSTEM_WALLETS];
-            const balances = await Promise.all(wallets.map(pk => API.getBalance(pk, 'AMA')));
-            if (run !== this.treasuryRun) return;
-            const free = balances.map(balance => {
-                const amount = ama(balance && balance.balance && balance.balance.float);
-                if (amount === null) throw new Error('no balance for a foundation wallet');
-                return amount;
-            });
-            // Vaults change rarely; they are read a few wallets at a time.
-            const locked = [];
-            for (let i = 0; i < wallets.length; i += 12) {
-                const lists = await Promise.all(wallets.slice(i, i + 12).map(pk => this.readWalletVaults(pk)));
-                if (run !== this.treasuryRun) return;
-                for (const vaults of lists) {
-                    locked.push(vaults.reduce((sum, { v }) => {
-                        const held = BigInt(v.amount || 0n) + BigInt(v.accrued || 0n) - BigInt(v.claimed || 0n);
-                        return held > 0n ? sum + held : sum;
-                    }, 0n));
-                }
+            const entries = await API.getContractPrefixAll('bic:lockup_vault:vault:');
+            if (run !== this.lockupsRun) return;
+            const sums = Object.fromEntries(LOCK_GROUPS.map(group => [group, 0n]));
+            for (const { key, value } of entries) {
+                // key = <owner 48 bytes>:<index>
+                const owner = Vecpak.base58Encode(key.slice(0, 48));
+                const vault = Vecpak.decodeTerm(value, { o: 0 });
+                const held = BigInt(vault.amount || 0n) + BigInt(vault.accrued || 0n) - BigInt(vault.claimed || 0n);
+                if (held > 0n) sums[lockGroup(owner, vault)] += held;
             }
-            const part = (from, to) => ({
-                free: free.slice(from, to).reduce((sum, v) => sum + v, 0),
-                locked: Number(locked.slice(from, to).reduce((sum, v) => sum + v, 0n)) / 1e9,
-            });
-            const split = TREASURY_WALLETS.length;
-            treasury = { ...part(0, split), ecosystem: ECOSYSTEM_WALLETS.length ? part(split, wallets.length) : null };
+            lockups = Object.fromEntries(LOCK_GROUPS.map(group => [group, Number(sums[group]) / 1e9]));
+            lockups.total = Number(LOCK_GROUPS.reduce((sum, group) => sum + sums[group], 0n)) / 1e9;
         } catch (error) {
-            console.error('Treasury figure not loaded:', error);
+            console.error('Locked supply not loaded:', error);
         }
-        if (run !== this.treasuryRun) return;
-        this.treasury = treasury;
-        this.treasuryAt = startedAt;
+        if (run !== this.lockupsRun) return;
+        this.lockups = lockups;
+        this.lockupsAt = startedAt;
         this.updateSupplyCard({});
     },
 
@@ -1652,10 +1664,9 @@ const PageManager = {
         prefix.set(head, 0);
         prefix.set(owner, head.length);
         prefix.set(enc.encode(':'), head.length + owner.length);
-        const bin = await API.getContractPrefix(prefix);
+        const entries = await API.getContractPrefixAll(prefix);
         const td = new TextDecoder();
-        return Vecpak.decodePrefixListing(bin)
-            .map(({ key, value }) => ({ key: td.decode(key), v: Vecpak.decodeTerm(value, { o: 0 }) }));
+        return entries.map(({ key, value }) => ({ key: td.decode(key), v: Vecpak.decodeTerm(value, { o: 0 }) }));
     },
 
     showBurnHelp() {
@@ -1682,36 +1693,30 @@ const PageManager = {
     // Répartition de la supply : circulant + verrouillé vs caps d'émission 3 ans / 30 ans
     showSupplyHelp() {
         const s = AppState.stats || {};
-        // Same figures as the card: the treasury's free AMA is not circulating, and
-        // while the treasury is unknown circulating is a dash, never the node's number.
+        // Same figures as the card: circulating from the node, locked per group.
         const seen = PageManager.supplySeen || {};
         const circKnown = seen.circulating !== undefined;
-        const nodeCirculating = circKnown ? seen.circulating : 0;
-        const treasury = PageManager.treasury || null;
-        const ecosystem = treasury ? treasury.ecosystem : null;
-        const foundationFree = treasury ? treasury.free + (ecosystem ? ecosystem.free : 0) : 0;
-        const circulating = treasury && circKnown ? Math.max(0, nodeCirculating - foundationFree) : null;
-        // The last locked figure the node sent; a stats update without it keeps the old one.
-        const lockedKnown = seen.total_locked !== undefined;
-        const locked = lockedKnown ? seen.total_locked : 0;
-        const treasuryAll = treasury ? treasury.free + treasury.locked : 0;
-        const ecosystemAll = ecosystem ? ecosystem.free + ecosystem.locked : 0;
-        // Vaults outside the foundation: miners, investors and team.
-        const otherLocked = Math.max(0, locked - (treasury ? treasury.locked : 0) - (ecosystem ? ecosystem.locked : 0));
-        // Without the treasury figure the foundation's vaults can't be told apart.
-        const lockedLabel = treasury ? 'Locked for miners, investors and team' : 'Locked in vaults';
+        const circulating = circKnown ? seen.circulating : 0;
+        const lockups = PageManager.lockups || null;
+        // Without the vault read, the node's locked figure is shown as one row.
+        const lockedKnown = lockups !== null || seen.total_locked !== undefined;
+        const locked = lockups ? lockups.total : (seen.total_locked || 0);
+        const groups = lockups
+            ? [['Treasury', 'supply-treasury', lockups.treasury], ['Ecosystem', 'supply-ecosystem', lockups.ecosystem],
+               ['Miners', 'supply-miners', lockups.miners], ['Investors', 'supply-investors', lockups.investors]]
+            : [['Locked in vaults', 'supply-locked', lockedKnown ? locked : null]];
         const y3 = s.total_supply_y3 || 804065972;
         const y30 = s.total_supply_y30 || 1000000000;
 
         const pct = v => Math.max(0, (v / y30) * 100);
-        const circPct = circulating === null ? 0 : pct(circulating);
-        const lockedPct = pct(otherLocked);
-        const treasuryPct = pct(treasuryAll);
-        const ecosystemPct = pct(ecosystemAll);
-        const y3Pct = lockedKnown ? pct(y3 - nodeCirculating - locked) : 0;
+        const circPct = pct(circulating);
+        const groupPcts = groups.map(([, , v]) => (v === null ? 0 : pct(v)));
+        const y3Left = Math.max(0, y3 - circulating - locked);
+        const y3Pct = lockedKnown && circKnown ? pct(y3Left) : 0;
         // The last segment takes what is left, so the bar never runs past 100%.
-        const circSegPct = circulating === null ? pct(nodeCirculating) : circPct;
-        const y30Pct = lockedKnown ? Math.max(0, 100 - circSegPct - treasuryPct - ecosystemPct - lockedPct - y3Pct) : 0;
+        const y30Pct = lockedKnown && circKnown
+            ? Math.max(0, 100 - circPct - groupPcts.reduce((a, b) => a + b, 0) - y3Pct)
+            : 0;
         const fmt = v => Math.round(v).toLocaleString('en-US');
 
         const modalBody = document.getElementById('modalBody');
@@ -1721,13 +1726,9 @@ const PageManager = {
                 <p>Where the supply stands today against the protocol emission caps: what already circulates, what is locked in vaults, and how much can still be emitted within <strong>3 years</strong> (${Utils.formatNumber(y3)}) and within <strong>30 years</strong> (${Utils.formatNumber(y30)}). The hard cap is ${Utils.formatNumber(MAX_SUPPLY)} AMA.</p>
 
                 <div class="supply-bar">
-                    ${circulating === null
-                        ? `<div class="supply-seg" style="width: ${pct(nodeCirculating)}%"></div>`
-                        : `<div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${fmt(circulating)} AMA"></div>`}
-                    ${treasuryAll > 0 ? `<div class="supply-seg supply-treasury" style="width: ${treasuryPct}%" title="Treasury: ${fmt(treasuryAll)} AMA"></div>` : ''}
-                    ${ecosystemAll > 0 ? `<div class="supply-seg supply-ecosystem" style="width: ${ecosystemPct}%" title="Ecosystem: ${fmt(ecosystemAll)} AMA"></div>` : ''}
-                    <div class="supply-seg supply-locked" style="width: ${lockedPct}%" title="${lockedLabel}: ${fmt(otherLocked)} AMA"></div>
-                    <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA"></div>
+                    <div class="supply-seg supply-circ" style="width: ${circPct}%" title="Circulating: ${circKnown ? `${fmt(circulating)} AMA` : '—'}"></div>
+                    ${groups.map(([label, cls, v], i) => (v ? `<div class="supply-seg ${cls}" style="width: ${groupPcts[i]}%" title="${label}: ${fmt(v)} AMA"></div>` : '')).join('')}
+                    <div class="supply-seg supply-y3" style="width: ${y3Pct}%" title="Still emittable within 3 years: ${fmt(y3Left)} AMA"></div>
                     <div class="supply-seg supply-y30" style="width: ${y30Pct}%" title="Emittable between 3 and 30 years: ${fmt(y30 - y3)} AMA"></div>
                 </div>
                 <div class="supply-scale">
@@ -1736,12 +1737,10 @@ const PageManager = {
                 </div>
 
                 <div class="supply-legend">
-                    <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circulating === null ? '—' : `${fmt(circulating)} AMA`}</strong> <span class="supply-pct">${circulating === null ? '' : `${shareText(circPct)}%`}</span></div>
-                    ${treasuryAll > 0 ? `<div><span class="supply-swatch supply-treasury"></span> Treasury <strong>${fmt(treasuryAll)} AMA</strong> <span class="supply-pct">${treasuryPct.toFixed(1)}%</span></div>` : ''}
-                    ${ecosystemAll > 0 ? `<div><span class="supply-swatch supply-ecosystem"></span> Ecosystem <strong>${fmt(ecosystemAll)} AMA</strong> <span class="supply-pct">${ecosystemPct.toFixed(1)}%</span></div>` : ''}
-                    <div><span class="supply-swatch supply-locked"></span> ${lockedLabel} <strong>${lockedKnown ? `${fmt(otherLocked)} AMA` : '—'}</strong> <span class="supply-pct">${lockedKnown ? `${lockedPct.toFixed(1)}%` : ''}</span></div>
-                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${lockedKnown ? `${fmt(Math.max(0, y3 - nodeCirculating - locked))} AMA` : '—'}</strong> <span class="supply-pct">${lockedKnown ? `${y3Pct.toFixed(1)}%` : ''}</span></div>
-                    <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${lockedKnown ? `${y30Pct.toFixed(1)}%` : ''}</span></div>
+                    <div><span class="supply-swatch supply-circ"></span> Circulating <strong>${circKnown ? `${fmt(circulating)} AMA` : '—'}</strong> <span class="supply-pct">${circKnown ? `${shareText(circPct)}%` : ''}</span></div>
+                    ${groups.map(([label, cls, v], i) => `<div><span class="supply-swatch ${cls}"></span> ${label} <strong>${v === null ? '—' : `${fmt(v)} AMA`}</strong> <span class="supply-pct">${v === null ? '' : `${shareText(groupPcts[i])}%`}</span></div>`).join('')}
+                    <div><span class="supply-swatch supply-y3"></span> Emittable within 3y <strong>${lockedKnown && circKnown ? `${fmt(y3Left)} AMA` : '—'}</strong> <span class="supply-pct">${lockedKnown && circKnown ? `${y3Pct.toFixed(1)}%` : ''}</span></div>
+                    <div><span class="supply-swatch supply-y30"></span> Emittable 3y &rarr; 30y <strong>${fmt(y30 - y3)} AMA</strong> <span class="supply-pct">${lockedKnown && circKnown ? `${y30Pct.toFixed(1)}%` : ''}</span></div>
                 </div>
                 <p class="participation-note">Percentages are relative to the 30 year emission of ${Utils.formatNumber(y30)} AMA.</p>
             </div>
@@ -3446,7 +3445,7 @@ const PageManager = {
                                 </div>
                                 <div class="address-col">
                                     <span class="address-link">${Utils.formatHash(entry.pk, 12)}</span>
-                                    ${TREASURY_WALLETS.includes(entry.pk) ? '<span class="team-badge">Treasury</span>' : ECOSYSTEM_WALLETS.includes(entry.pk) ? '<span class="team-badge">Ecosystem</span>' : ''}
+                                    ${TREASURY_SET.has(entry.pk) ? '<span class="team-badge">Treasury</span>' : ''}
                                 </div>
                                 <div class="balance-col">
                                     <span class="balance-amount">${Math.floor(balance).toLocaleString('en-US')} AMA</span>
