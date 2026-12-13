@@ -66,6 +66,30 @@
                 </div>
             </div>
 
+            <h2 class="section-title">Network</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <p class="stat-label">Current height</p>
+                    <p class="stat-value is-unknown"><span id="currentHeight">—</span></p>
+                </div>
+                <div class="stat-card">
+                    <p class="stat-label">Current epoch</p>
+                    <p class="stat-value is-unknown"><span id="currentEpoch">—</span></p>
+                </div>
+                <div class="stat-card">
+                    <p class="stat-label">Computing performance</p>
+                    <p class="stat-value is-unknown"><span id="pflopsStat">—</span><span class="stat-unit">PFLOPS</span></p>
+                </div>
+                <div class="stat-card">
+                    <p class="stat-label">Participation <button class="help-btn" onclick="PageManager.showParticipationHelp()" aria-label="What is participation?" title="What is participation?">?</button></p>
+                    <p class="stat-value is-unknown"><span id="participationStat">—</span></p>
+                </div>
+                <div class="stat-card">
+                    <p class="stat-label">Transactions per second</p>
+                    <p class="stat-value is-unknown"><span id="tpsStat">—</span><span class="stat-unit">tx/s</span></p>
+                </div>
+            </div>
+
             <h2 class="section-title">Supply</h2>
             <section class="supply-card" aria-label="AMA supply">
                 <div class="supply-card-head">
@@ -135,30 +159,6 @@
                     </div>
                 </div>
             </section>
-
-            <h2 class="section-title">Network</h2>
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <p class="stat-label">Current height</p>
-                    <p class="stat-value is-unknown"><span id="currentHeight">—</span></p>
-                </div>
-                <div class="stat-card">
-                    <p class="stat-label">Current epoch</p>
-                    <p class="stat-value is-unknown"><span id="currentEpoch">—</span></p>
-                </div>
-                <div class="stat-card">
-                    <p class="stat-label">Computing performance</p>
-                    <p class="stat-value is-unknown"><span id="pflopsStat">—</span><span class="stat-unit">PFLOPS</span></p>
-                </div>
-                <div class="stat-card">
-                    <p class="stat-label">Participation <button class="help-btn" onclick="PageManager.showParticipationHelp()" aria-label="What is participation?" title="What is participation?">?</button></p>
-                    <p class="stat-value is-unknown"><span id="participationStat">—</span></p>
-                </div>
-                <div class="stat-card">
-                    <p class="stat-label">Transactions per second</p>
-                    <p class="stat-value is-unknown"><span id="tpsStat">—</span><span class="stat-unit">tx/s</span></p>
-                </div>
-            </div>
 
             <div class="content-grid">
                 <div class="card">
